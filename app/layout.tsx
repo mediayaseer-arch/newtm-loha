@@ -5,8 +5,12 @@ import { ZoomFontControls } from "@/components/zoom-font-controls";
 import { ClientProviders } from "@/components/client-providers";
 
 export const metadata: Metadata = {
-  title: "لوحة التحكم - Tamini",
-  description: "لوحة تحكم إدارة زوار Tamini",
+  title: "Nexa Flow - لوحة التحكم",
+  description: "لوحة تحكم إدارة الزوار والمحادثات الفورية",
+  openGraph: {
+    title: "Nexa Flow - لوحة التحكم",
+    description: "لوحة تحكم إدارة الزوار والمحادثات الفورية",
+  },
 };
 
 export default function RootLayout({

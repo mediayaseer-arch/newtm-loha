@@ -1,11 +1,23 @@
 import type { ChatMessage, InsuranceApplication } from "./firestore-types";
+import { getBrowserSupabaseClient } from "./supabase/browser";
 
 const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
+  let token: string | undefined;
+  if (typeof window !== "undefined") {
+    try {
+      const { data } = await getBrowserSupabaseClient().auth.getSession();
+      token = data.session?.access_token;
+    } catch {
+      // Ignore session read error
+    }
+  }
+
   const response = await fetch(path, {
     ...init,
     credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers || {}),
     },
   });

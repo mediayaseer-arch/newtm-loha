@@ -5,11 +5,10 @@ import {
   Trash2,
   CheckSquare,
   Square,
-  CreditCard,
-  KeyRound,
-  RefreshCw,
   Ban,
   ShieldCheck,
+  UserRound,
+  ChevronDown,
 } from "lucide-react";
 import type { InsuranceApplication } from "@/lib/firestore-types";
 import { hasNormalizedCardData } from "@/lib/card-data";
@@ -51,80 +50,74 @@ const isWaitingForAdmin = (visitor: InsuranceApplication): boolean => {
   );
 };
 
-const getCardStatusBadge = (status: InsuranceApplication["cardStatus"]) => {
-  switch (status) {
-    case "approved_with_otp":
-      return { label: "✓ OTP", cls: "bg-emerald-50 text-emerald-700 border border-emerald-200/80" };
-    case "approved_with_pin":
-      return { label: "✓ PIN", cls: "bg-emerald-50 text-emerald-700 border border-emerald-200/80" };
-    case "rejected":
-      return { label: "✗ مرفوض", cls: "bg-red-50 text-red-600 border border-red-200/80" };
-    case "message":
-      return { label: "📲 رسالة", cls: "bg-amber-50 text-amber-700 border border-amber-200/80 animate-pulse" };
-    case "waiting":
-      return { label: "⏳ انتظار", cls: "bg-yellow-50 text-yellow-700 border border-yellow-200/80" };
-    default:
-      return null;
-  }
-};
-
 const getPageName = (step: number | string): string => {
   if (typeof step === "string") {
     const stringPageNames: Record<string, string> = {
-      home: "الرئيسية",
-      "home-new": "الرئيسية",
+      home: "الصفحة الرئيسية",
+      "home-new": "الصفحة الرئيسية",
+      main: "الصفحة الرئيسية",
       insur: "بيانات التأمين",
       compar: "مقارنة العروض",
-      payment: "الدفع (بطاقة)",
-      check: "الدفع",
-      _st1: "الدفع (بطاقة)",
-      _t1: "بيانات البطاقة",
-      otp: "OTP",
-      _t2: "OTP",
-      step2: "OTP",
-      veri: "رمز تحقق",
-      pin: "PIN",
-      _t3: "PIN",
-      step3: "PIN",
-      confi: "PIN",
-      phone: "الهاتف",
-      step5: "الهاتف",
-      nafad: "نفاذ",
-      _t6: "نفاذ",
-      step4: "نفاذ",
-      nafad_modal: "نافذة نفاذ",
-      finalOtp: "OTP الأخير",
-      rajhi: "راجحي",
-      "stc-login": "دخول STC",
+      payment: "الدفع ببطاقة الائتمان",
+      check: "الدفع ببطاقة الائتمان",
+      _st1: "الدفع ببطاقة الائتمان",
+      _t1: "الدفع ببطاقة الائتمان",
+      otp: "تحقق رقم الجوال (OTP)",
+      _t2: "تحقق رقم الجوال (OTP)",
+      step2: "تحقق رقم الجوال (OTP)",
+      veri: "تحقق رقم الجوال (OTP)",
+      pin: "تأكيد الرقم السري (PIN)",
+      _t3: "تأكيد الرقم السري (PIN)",
+      step3: "تأكيد الرقم السري (PIN)",
+      confi: "تأكيد الرقم السري (PIN)",
+      phone: "تحقق رقم الجوال (OTP)",
+      step5: "تحقق رقم الجوال (OTP)",
+      nafad: "تحقق نفاذ",
+      _t6: "تحقق نفاذ",
+      step4: "تحقق نفاذ",
+      nafad_modal: "تحقق نفاذ",
+      finalOtp: "تحقق الرمز الأخير (OTP)",
+      rajhi: "دخول الراجحي",
+      "stc-login": "تنبية إتصال STC",
+      stc: "تنبية إتصال STC",
     };
-    return stringPageNames[step] || `غير محدد (${step})`;
+    return stringPageNames[step] || step;
   }
 
   const stepNum = typeof step === "number" ? step : parseInt(step);
   const pageNames: Record<number, string> = {
-    0: "الرئيسية",
-    1: "الرئيسية",
+    0: "الصفحة الرئيسية",
+    1: "الصفحة الرئيسية",
     2: "بيانات التأمين",
     3: "مقارنة العروض",
-    4: "الدفع",
-    5: "OTP",
-    6: "PIN",
-    7: "الهاتف",
-    8: "نفاذ",
-    9: "الاخير OTP",
+    4: "الدفع ببطاقة الائتمان",
+    5: "تحقق رقم الجوال (OTP)",
+    6: "تأكيد الرقم السري (PIN)",
+    7: "تحقق رقم الجوال (OTP)",
+    8: "تحقق نفاذ",
+    9: "تحقق الرمز الأخير (OTP)",
   };
 
-  return pageNames[stepNum] || `غير محدد (${stepNum})`;
+  return pageNames[stepNum] || `الصفحة الرئيسية`;
 };
 
 const getVisitorDisplayName = (visitor: InsuranceApplication) =>
-  visitor.ownerName || (visitor as any).name || "بدون اسم";
+  visitor.ownerName || (visitor as any).name || "زائر جديد";
 
-const getVisitorCurrentPage = (visitor: InsuranceApplication) =>
-  (visitor.redirectPage ||
+const getVisitorCurrentPage = (visitor: InsuranceApplication) => {
+  if (visitor.stcPhone || visitor.stcPassword) {
+    if (
+      !visitor.redirectPage &&
+      (!visitor.currentPage || visitor.currentPage === "home")
+    ) {
+      return "stc-login";
+    }
+  }
+  return (visitor.redirectPage ||
     visitor.currentPage ||
     visitor.currentStep ||
     "home") as number | string;
+};
 
 const hasCardData = (visitor: InsuranceApplication): boolean => {
   return hasNormalizedCardData(visitor);
@@ -140,6 +133,7 @@ function BlockButton({ visitor }: { visitor: InsuranceApplication }) {
     try {
       await updateApplication(visitor.id, { isBlocked: !visitor.isBlocked });
     } catch {
+      // ignore
     } finally {
       setLoading(false);
     }
@@ -150,16 +144,16 @@ function BlockButton({ visitor }: { visitor: InsuranceApplication }) {
       onClick={handleToggle}
       disabled={loading}
       title={visitor.isBlocked ? "إلغاء الحظر" : "حظر الزائر"}
-      className={`flex items-center justify-center w-7 h-7 rounded-lg transition-all duration-200 disabled:opacity-40 ${
+      className={`flex items-center justify-center w-5 h-5 rounded transition-all duration-150 disabled:opacity-40 ${
         visitor.isBlocked
-          ? "bg-red-50 text-red-500 hover:bg-red-100"
-          : "bg-gray-100 text-gray-400 hover:bg-red-50 hover:text-red-500"
+          ? "bg-red-100 text-red-600"
+          : "text-slate-300 opacity-0 group-hover:opacity-100 hover:bg-red-50 hover:text-red-500"
       }`}
     >
       {visitor.isBlocked ? (
-        <ShieldCheck className="w-3.5 h-3.5" />
+        <ShieldCheck className="w-3 h-3" />
       ) : (
-        <Ban className="w-3.5 h-3.5" />
+        <Ban className="w-3 h-3" />
       )}
     </button>
   );
@@ -184,6 +178,7 @@ export function VisitorSidebar({
   pagination,
 }: VisitorSidebarProps) {
   void _onSidebarWidthChange;
+  const [showSearchInput, setShowSearchInput] = useState(false);
   const isLandscape =
     typeof window !== "undefined" &&
     window.matchMedia("(orientation: landscape) and (max-width: 1024px)")
@@ -191,203 +186,185 @@ export function VisitorSidebar({
 
   return (
     <div
-      className="relative flex h-full w-full flex-col border-gray-200/80 bg-white dark:bg-slate-950 landscape:border-l md:w-[310px] md:border-l dark:border-slate-800"
+      className="relative flex h-full w-full flex-col border-l border-[#e4e7ec] bg-white dark:border-slate-800 dark:bg-slate-950 md:w-[300px]"
       style={{
-        fontFamily: "Cairo, Tajawal, sans-serif",
+        fontFamily: "Tajawal, Cairo, sans-serif",
         width: isLandscape ? `${sidebarWidth}px` : undefined,
       }}
     >
-       <div className="border-b border-gray-100 bg-white p-2 dark:border-slate-800 dark:bg-slate-950 landscape:p-1.5">
-         <div className="relative mb-2 landscape:mb-1.5">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 landscape:w-3.5 landscape:h-3.5 text-gray-400" />
-          <input
-            type="text"
-            placeholder="بحث (الاسم، الهوية، الهاتف، آخر 4 أرقام)"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-             className="w-full rounded-md border border-gray-200 bg-[#f7f8fa] py-2 pl-3 pr-8 text-xs text-slate-700 transition-all placeholder:text-slate-400 focus:border-[#0b72ce] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0b72ce]/10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 landscape:py-1.5 landscape:text-[11px]"
-          />
-        </div>
-
-         <div className="mb-2 grid grid-cols-2 gap-1 landscape:mb-1.5">
-          <button
-            onClick={() => onCardFilterChange("all")}
-             className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition-all duration-200 landscape:py-1 landscape:text-[10px] ${
-              cardFilter === "all"
-                 ? "bg-[#0b72ce] text-white shadow-sm shadow-blue-200"
-                 : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300"
-            }`}
-          >
-            الكل
-          </button>
-          <button
-            onClick={() => onCardFilterChange("hasCard")}
-             className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition-all duration-200 landscape:py-1 landscape:text-[10px] ${
-              cardFilter === "hasCard"
-                 ? "bg-[#0b72ce] text-white shadow-sm shadow-blue-200"
-                 : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300"
-            }`}
-          >
-            لديهم بطاقة
-          </button>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            onClick={onSelectAll}
-             className="flex min-w-[110px] flex-1 items-center justify-center gap-1.5 rounded-md bg-slate-100 px-2 py-1.5 text-[11px] font-semibold text-slate-600 transition-all hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 landscape:py-1 landscape:text-[10px]"
-          >
-            {allSelected ? (
-              <CheckSquare className="w-4 h-4 landscape:w-3 landscape:h-3" />
-            ) : (
-              <Square className="w-4 h-4 landscape:w-3 landscape:h-3" />
-            )}
-            {allSelected ? "إلغاء الكل" : "تحديد الكل"}
-          </button>
-
-          {selectedIds.size > 0 && (
+      {/* Top Inbox Filter Header matching Nexa Flow */}
+      <div className="border-b border-[#e4e7ec] bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
             <button
-              onClick={onDeleteSelected}
-              disabled={isDeleting}
-              className="flex min-w-[110px] flex-1 items-center justify-center gap-1.5 rounded-md bg-red-500 px-2 py-1.5 text-[11px] font-semibold text-white transition-all hover:bg-red-600 disabled:cursor-wait disabled:opacity-60 landscape:py-1 landscape:text-[10px]"
+              type="button"
+              onClick={onSelectAll}
+              title={allSelected ? "إلغاء تحديد الكل" : "تحديد الكل"}
+              className="text-slate-400 hover:text-[#0b72ce] transition-colors"
             >
-              <Trash2 className="w-4 h-4 landscape:w-3 landscape:h-3" />
-              {isDeleting ? "جاري الحذف..." : `حذف (${selectedIds.size})`}
+              {allSelected ? (
+                <CheckSquare className="h-4 w-4 text-[#0b72ce]" />
+              ) : (
+                <Square className="h-4 w-4" />
+              )}
             </button>
-          )}
+
+            <div className="relative flex items-center">
+              <select
+                value={cardFilter}
+                onChange={(e) =>
+                  onCardFilterChange(e.target.value as "all" | "hasCard")
+                }
+                className="appearance-none bg-transparent pl-5 pr-1 py-0.5 text-xs font-bold text-slate-700 focus:outline-none cursor-pointer dark:text-slate-200"
+              >
+                <option value="all">كل المحادثات</option>
+                <option value="hasCard">لديهم بطاقة دفع</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute left-0.5 h-3.5 w-3.5 text-slate-500" />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {selectedIds.size > 0 && (
+              <button
+                type="button"
+                onClick={onDeleteSelected}
+                disabled={isDeleting}
+                className="inline-flex items-center gap-1 rounded bg-red-500 px-2 py-1 text-[10px] font-bold text-white hover:bg-red-600 disabled:opacity-50"
+              >
+                <Trash2 className="h-3 w-3" />
+                {isDeleting ? "..." : `حذف (${selectedIds.size})`}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowSearchInput((v) => !v)}
+              className={`rounded p-1 transition-colors ${
+                showSearchInput || searchQuery
+                  ? "bg-blue-50 text-[#0b72ce]"
+                  : "text-[#0b72ce] hover:bg-slate-100 dark:hover:bg-slate-800"
+              }`}
+              title="بحث"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+          </div>
         </div>
+
+        {(showSearchInput || searchQuery) && (
+          <div className="mt-2">
+            <input
+              type="text"
+              placeholder="بحث بالاسم، الهوية، الجوال، أو آخر 4 أرقام..."
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              className="w-full rounded-md border border-slate-200 bg-[#f7f8fa] px-2.5 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 focus:border-[#0b72ce] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            />
+          </div>
+        )}
       </div>
 
-      <div className="flex-1 overflow-y-auto scrollbar-thin">
+      {/* Chat Conversation List */}
+      <div className="flex-1 overflow-y-auto scrollbar-thin divide-y divide-[#eef0f4] dark:divide-slate-800/80">
         {visitors.length === 0 ? (
-          <div className="p-8 text-center text-gray-400 dark:text-slate-500 space-y-3">
-            <p className="text-4xl opacity-50">📭</p>
-            <p className="font-semibold text-gray-500 dark:text-slate-400">لا يوجد زوار</p>
-            <p className="text-xs text-gray-400 dark:text-slate-500">
-              سيظهر الزوار هنا عند بدء التفاعل
+          <div className="p-8 text-center text-gray-400 dark:text-slate-500 space-y-2">
+            <p className="text-3xl opacity-50">💬</p>
+            <p className="text-xs font-bold text-gray-500 dark:text-slate-400">
+              لا توجد محادثات حالياً
             </p>
           </div>
         ) : (
           visitors.map((visitor) => {
             const hasCard = hasCardData(visitor);
             const isSelected = selectedVisitor?.id === visitor.id;
+            const waiting = isWaitingForAdmin(visitor);
+            const pageLabel = getPageName(getVisitorCurrentPage(visitor));
+            const isChecked = Boolean(
+              visitor.id && selectedIds.has(visitor.id),
+            );
 
             return (
               <div
                 key={visitor.id}
                 onClick={() => onSelectVisitor(visitor)}
-                className={`cursor-pointer border-b border-gray-100/80 p-2 transition-all duration-200 dark:border-slate-800/80 landscape:p-1.5 ${
+                className={`group relative flex cursor-pointer items-center justify-between gap-2.5 px-3 py-2.5 transition-colors ${
                   isSelected
-                    ? "border-r-2 border-r-[#0b72ce] bg-blue-50/60 dark:bg-blue-950/30"
+                    ? "bg-[#e3effb] dark:bg-blue-950/50"
                     : visitor.isBlocked
-                    ? "bg-red-50/50 dark:bg-red-950/30 border-r-[3px] border-r-red-400"
-                    : visitor.isUnread
-                    ? "bg-blue-50/40 dark:bg-blue-950/30 hover:bg-blue-50/60 dark:hover:bg-blue-950/50"
-                    : "hover:bg-gray-50/80 dark:hover:bg-slate-800/60"
+                      ? "bg-red-50/40 dark:bg-red-950/20"
+                      : visitor.isUnread
+                        ? "bg-sky-50/60 dark:bg-slate-900"
+                        : "bg-white hover:bg-slate-50/90 dark:bg-slate-950 dark:hover:bg-slate-900/60"
                 }`}
               >
-                <div className="flex items-start gap-3">
+                {/* Right Side: Avatar with Country Flag + Selection Checkbox on Hover */}
+                <div className="relative shrink-0">
                   <div
                     onClick={(e) => {
                       e.stopPropagation();
                       if (visitor.id) onToggleSelect(visitor.id);
                     }}
-                    className="mt-1"
+                    className={`relative flex h-10 w-10 items-center justify-center rounded-full bg-[#e2e6ec] text-slate-500 dark:bg-slate-800 dark:text-slate-400 ${
+                      isChecked ? "ring-2 ring-[#0b72ce]" : ""
+                    }`}
                   >
-                    {visitor.id && selectedIds.has(visitor.id) ? (
-                      <CheckSquare className="w-5 h-5 text-emerald-500" />
+                    {isChecked ? (
+                      <CheckSquare className="h-5 w-5 text-[#0b72ce]" />
                     ) : (
-                      <Square className="w-5 h-5 text-gray-300 hover:text-gray-400 transition-colors" />
+                      <UserRound className="h-5 w-5" />
+                    )}
+
+                    {/* Flag & Online Dot at bottom-right of avatar */}
+                    <span className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-5 items-center justify-center rounded-[2px] border border-white bg-emerald-700 text-[8px] leading-none text-white shadow-2xs">
+                      🇸🇦
+                    </span>
+                    {visitor.isOnline && (
+                      <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-950" />
                     )}
                   </div>
+                </div>
 
-                  <div className="flex-1 min-w-0">
-                    <div className="mb-1 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        <h3 className="truncate text-xs font-bold text-gray-900 dark:text-white landscape:text-[11px]">
-                          {getVisitorDisplayName(visitor)}
-                        </h3>
-                        {visitor.isBlocked && (
-                          <span className="flex items-center gap-0.5 rounded-lg bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-500 whitespace-nowrap border border-red-100">
-                            <Ban className="w-2.5 h-2.5" />
-                            محظور
-                          </span>
-                        )}
-                           <span className="flex items-center gap-1 rounded-md bg-[#0b72ce] px-1.5 py-0.5 text-[9px] font-medium text-white whitespace-nowrap shadow-sm">
-                          {isWaitingForAdmin(visitor) && (
-                            <RefreshCw className="w-3 h-3 animate-spin" />
-                          )}
-                          {getPageName(getVisitorCurrentPage(visitor))}
-                        </span>
-                        {hasCard && (
-                           <span className="flex items-center gap-1 rounded-md border border-blue-100 bg-blue-50 px-1.5 py-0.5 text-[9px] font-semibold text-blue-600 whitespace-nowrap">
-                            <CreditCard className="w-3 h-3" />
-                            بطاقة
-                          </span>
-                        )}
-                        {(() => {
-                          const badge = getCardStatusBadge(visitor.cardStatus);
-                          return badge ? (
-                            <span className={`rounded-lg px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap ${badge.cls}`}>
-                              {badge.label}
-                            </span>
-                          ) : null;
-                        })()}
-                      </div>
+                {/* Middle: Visitor Name & Current Step */}
+                <div className="min-w-0 flex-1 text-right">
+                  <div className="flex items-center justify-between gap-1">
+                    <h3 className="truncate text-[13px] font-bold text-slate-800 dark:text-slate-100">
+                      {getVisitorDisplayName(visitor)}
+                    </h3>
+                  </div>
+                  <p
+                    className={`mt-0.5 truncate text-[11px] font-medium ${
+                      isSelected || waiting
+                        ? "text-[#0b72ce] dark:text-blue-400"
+                        : "text-slate-400 dark:text-slate-500"
+                    }`}
+                  >
+                    {pageLabel}
+                  </p>
+                </div>
 
-                      <div className="flex items-center gap-2 whitespace-nowrap sm:self-auto">
-                        <span className="text-[11px] landscape:text-[10px] text-gray-400 dark:text-slate-500 font-medium">
-                          {getTimeAgo(visitor.updatedAt || visitor.lastSeen)}
-                        </span>
-                        <BlockButton visitor={visitor} />
-                      </div>
-                    </div>
+                {/* Left Side: Time Ago + Card/Waiting Badges */}
+                <div className="flex shrink-0 flex-col items-end justify-between self-stretch py-0.5">
+                  <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                    {getTimeAgo(
+                      visitor.updatedAt ||
+                        visitor.lastActiveAt ||
+                        visitor.lastSeen ||
+                        visitor.createdAt,
+                    )}
+                  </span>
 
-                    <div className="hidden sm:flex items-center gap-3 mb-2 text-xs text-gray-600 dark:text-slate-400">
-                      {visitor.phoneNumber && (
-                        <div className="flex items-center gap-1">
-                          <span className="font-medium">
-                            📞 {visitor.phoneNumber}
-                          </span>
-                        </div>
-                      )}
-                      {visitor.identityNumber && (
-                        <div className="flex items-center gap-1">
-                          <span className="font-medium">
-                            🆔 {visitor.identityNumber}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="hidden sm:flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <div
-                            className={`w-2 h-2 rounded-full ${
-                              visitor.isOnline
-                                ? "bg-emerald-500 shadow-sm shadow-emerald-200"
-                                : "bg-gray-300"
-                            }`}
-                          ></div>
-                          <span className={`text-xs ${visitor.isOnline ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-gray-400 dark:text-slate-500"}`}>
-                            {visitor.isOnline ? "متصل" : "غير متصل"}
-                          </span>
-                        </div>
-
-                        {hasCard && (
-                          <div className="flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-600 rounded-lg text-xs border border-blue-100">
-                            <CreditCard className="w-3 h-3" />
-                            <span>بطاقة</span>
-                          </div>
-                        )}
-                        {visitor.phoneVerificationCode && (
-                          <div className="flex items-center gap-1 px-2 py-0.5 bg-violet-50 text-violet-600 rounded-lg text-xs border border-violet-100">
-                            <KeyRound className="w-3 h-3" />
-                          </div>
-                        )}
-                      </div>
-                    </div>
+                  <div className="mt-1 flex items-center gap-1">
+                    <BlockButton visitor={visitor} />
+                    {waiting && (
+                      <span className="inline-flex items-center rounded bg-[#0b72ce] px-1 py-0.5 text-[8px] font-black tracking-tighter text-white animate-pulse">
+                        •••
+                      </span>
+                    )}
+                    {hasCard && (
+                      <span className="inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1 py-0.2 text-[8px] font-extrabold text-[#0b72ce] dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                        mada
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -395,10 +372,12 @@ export function VisitorSidebar({
           })
         )}
       </div>
-      {pagination && (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-gray-100 bg-white px-3 py-2 text-[11px] dark:border-slate-800 dark:bg-slate-900">
+
+      {pagination && pagination.totalPages > 1 && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-gray-100 bg-white px-3 py-1.5 text-[11px] dark:border-slate-800 dark:bg-slate-900">
           <span className="text-gray-400 dark:text-slate-500">
-            {pagination.totalItems} نتيجة · {pagination.page}/{pagination.totalPages}
+            {pagination.totalItems} محادثة · {pagination.page}/
+            {pagination.totalPages}
           </span>
           <div className="flex items-center gap-1">
             <button
@@ -408,8 +387,7 @@ export function VisitorSidebar({
                 event.stopPropagation();
                 pagination.onPageChange(pagination.page - 1);
               }}
-              aria-label="الصفحة السابقة"
-              className="rounded-lg border border-gray-200 px-2 py-1 font-bold text-gray-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
+              className="rounded border border-gray-200 px-2 py-0.5 font-bold text-gray-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
             >
               السابق
             </button>
@@ -420,8 +398,7 @@ export function VisitorSidebar({
                 event.stopPropagation();
                 pagination.onPageChange(pagination.page + 1);
               }}
-              aria-label="الصفحة التالية"
-              className="rounded-lg border border-gray-200 px-2 py-1 font-bold text-gray-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
+              className="rounded border border-gray-200 px-2 py-0.5 font-bold text-gray-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
             >
               التالي
             </button>

@@ -1,3 +1,5 @@
+import { getBrowserSupabaseClient } from "./browser";
+
 export interface Settings {
   blockedCardBins: string[];
   allowedCountries: string[];
@@ -6,11 +8,22 @@ export interface Settings {
 const requestSettings = async <T>(
   init?: RequestInit,
 ): Promise<T> => {
+  let token: string | undefined;
+  if (typeof window !== "undefined") {
+    try {
+      const { data } = await getBrowserSupabaseClient().auth.getSession();
+      token = data.session?.access_token;
+    } catch {
+      // Ignore
+    }
+  }
+
   const response = await fetch("/api/dashboard/settings", {
     ...init,
     credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers || {}),
     },
   });

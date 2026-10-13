@@ -1,19 +1,24 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./config";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
   });
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = SUPABASE_URL;
+  const anonKey = SUPABASE_ANON_KEY;
 
   if (!url || !anonKey) {
     return { response: supabaseResponse, user: null };
   }
 
   const supabase = createServerClient(url, anonKey, {
+    cookieOptions: {
+      sameSite: "none",
+      secure: true,
+    },
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -24,7 +29,11 @@ export async function updateSession(request: NextRequest) {
           request,
         });
         cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options),
+          supabaseResponse.cookies.set(name, value, {
+            ...options,
+            sameSite: "none",
+            secure: true,
+          }),
         );
       },
     },

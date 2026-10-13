@@ -402,13 +402,6 @@ export default function Dashboard() {
     if (selectedIds.size === 0 || isDeletingVisitors) return;
 
     const count = selectedIds.size;
-    if (
-      !confirm(
-        `هل أنت متأكد من حذف ${count} زائر؟\n\nهذا الإجراء لا يمكن التراجع عنه.`,
-      )
-    ) {
-      return;
-    }
 
     setIsDeletingVisitors(true);
     try {
@@ -426,11 +419,11 @@ export default function Dashboard() {
         idsToDelete.forEach((id) => remaining.delete(id));
         return remaining;
       });
-      alert(`✅ تم حذف ${count} زائر بنجاح`);
+      toast.success(`تم حذف ${count} محادثة بنجاح`);
     } catch (error) {
       console.error("Error deleting applications:", error);
-      alert(
-        `❌ حدث خطأ أثناء الحذف: ${
+      toast.error(
+        `حدث خطأ أثناء الحذف: ${
           error instanceof Error ? error.message : "خطأ غير معروف"
         }`,
       );
@@ -568,13 +561,109 @@ export default function Dashboard() {
     );
   }
 
+  const onlineCount = applications.filter((app) => app.isOnline).length;
+  const waitingCount = applications.filter(
+    (app) =>
+      app.isUnread ||
+      app.cardStatus === "waiting" ||
+      app.otpStatus === "waiting",
+  ).length;
+  const cardCount = applications.filter(hasNormalizedCardData).length;
+  const blockedCount = applications.filter((app) => app.isBlocked).length;
+
   return (
     <div
       className="flex h-full min-h-full flex-col bg-[#f7f8fa] dark:bg-slate-950"
       dir="rtl"
     >
       <DashboardHeader />
-      <DashboardNav activeView={activeView} onChange={setActiveView} />
+
+      {/* Second Bar: "صندوق الوارد" matching Nexa Flow screenshot */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e4e7ec] bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950">
+        {/* Right side in RTL: "صندوق الوارد" + Counters + View Tabs */}
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveView("overview")}
+            className="text-[15px] font-black text-slate-800 hover:text-[#0b72ce] dark:text-white"
+          >
+            صندوق الوارد
+          </button>
+
+          <div
+            className="flex items-center gap-1.5 font-mono text-xs font-bold"
+            dir="ltr"
+          >
+            <span className="text-emerald-600">{onlineCount}</span>
+            <span className="text-slate-300">/</span>
+            <span className="text-amber-500">{waitingCount}</span>
+            <span className="text-slate-300">/</span>
+            <span className="text-red-500">{blockedCount}</span>
+            <span className="text-slate-300">/</span>
+            <span className="text-slate-600 dark:text-slate-300">
+              {applications.length}
+            </span>
+          </div>
+
+          <span className="hidden text-slate-200 sm:inline dark:text-slate-800">
+            |
+          </span>
+
+          <div className="hidden sm:flex items-center gap-1">
+            <DashboardNav activeView={activeView} onChange={setActiveView} />
+          </div>
+        </div>
+
+        {/* Left side in RTL: Export PDF/Excel + Total Counters + Chat Badge */}
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => void handleGenerateAllCardsPdf()}
+            disabled={isGeneratingAllCardsPdf || isGeneratingAllCardsExcel}
+            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-700 hover:border-[#0b72ce] hover:text-[#0b72ce] disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+          >
+            📄 {isGeneratingAllCardsPdf ? "..." : "PDF البطاقات"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleGenerateAllCardsExcel()}
+            disabled={isGeneratingAllCardsExcel || isGeneratingAllCardsPdf}
+            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-700 hover:border-emerald-600 hover:text-emerald-600 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+          >
+            📊 {isGeneratingAllCardsExcel ? "..." : "Excel"}
+          </button>
+
+          <div
+            className="flex items-center gap-1.5 font-mono text-xs font-bold"
+            dir="ltr"
+          >
+            <span className="text-emerald-600">0</span>
+            <span className="text-slate-300">/</span>
+            <span className="text-amber-500">{cardCount}</span>
+            <span className="text-slate-300">/</span>
+            <span className="text-slate-600 dark:text-slate-300">
+              {applications.length}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              setActiveView(activeView === "chat" ? "overview" : "chat")
+            }
+            className="relative flex h-7 w-7 items-center justify-center rounded border border-slate-200 text-slate-600 hover:border-[#0b72ce] hover:text-[#0b72ce] dark:border-slate-700 dark:text-slate-300"
+            title="المحادثات الفورية"
+          >
+            💬
+            {waitingCount > 0 && (
+              <span className="absolute -top-1.5 -left-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#0b72ce] px-1 font-mono text-[9px] font-bold text-white">
+                {waitingCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+
       {activeView === "analytics" ? (
         <AnalyticsPanel />
       ) : activeView === "chat" ? (
@@ -583,85 +672,6 @@ export default function Dashboard() {
         <SettingsPanel />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          {activeView === "overview" && (
-            <>
-              <div className="grid shrink-0 grid-cols-2 gap-px border-b border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 sm:grid-cols-4">
-                {[
-                  ["إجمالي الزوار", applications.length, "text-blue-600"],
-                  [
-                    "متصل الآن",
-                    applications.filter((app) => app.isOnline).length,
-                    "text-emerald-600",
-                  ],
-                  [
-                    "بانتظار الإجراء",
-                    applications.filter(
-                      (app) =>
-                        app.isUnread ||
-                        app.cardStatus === "waiting" ||
-                        app.otpStatus === "waiting",
-                    ).length,
-                    "text-amber-600",
-                  ],
-                  [
-                    "لديهم بطاقة",
-                    applications.filter(hasNormalizedCardData).length,
-                    "text-violet-600",
-                  ],
-                ].map(([label, value, color]) => (
-                  <div
-                    key={String(label)}
-                    className="bg-white px-3 py-1.5 dark:bg-slate-950"
-                  >
-                    <p className="text-[9px] font-bold text-slate-400">
-                      {label}
-                    </p>
-                    <p
-                      className={`mt-0.5 text-sm font-black tabular-nums ${color}`}
-                    >
-                      {value}
-                    </p>
-                  </div>
-                ))}
-              </div>
-              <div className="flex flex-wrap justify-end gap-2 border-b border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
-                <button
-                  type="button"
-                  onClick={() => void handleGenerateAllCardsPdf()}
-                  disabled={
-                    isGeneratingAllCardsPdf || isGeneratingAllCardsExcel
-                  }
-                  className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-violet-700 disabled:cursor-wait disabled:opacity-60"
-                >
-                  {isGeneratingAllCardsPdf ? (
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                  ) : (
-                    "📄"
-                  )}
-                  {isGeneratingAllCardsPdf
-                    ? "جاري إنشاء PDF..."
-                    : "تصدير جميع البطاقات PDF"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleGenerateAllCardsExcel()}
-                  disabled={
-                    isGeneratingAllCardsExcel || isGeneratingAllCardsPdf
-                  }
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
-                >
-                  {isGeneratingAllCardsExcel ? (
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                  ) : (
-                    "📊"
-                  )}
-                  {isGeneratingAllCardsExcel
-                    ? "جاري إنشاء Excel..."
-                    : "تصدير جميع البطاقات Excel"}
-                </button>
-              </div>
-            </>
-          )}
           <div className="flex min-h-0 flex-1 overflow-hidden">
             <div
               className={`${

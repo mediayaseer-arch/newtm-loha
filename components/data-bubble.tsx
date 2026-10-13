@@ -8,7 +8,15 @@ interface DataBubbleProps {
   title: string;
   data: Record<string, any>;
   timestamp?: string | Date;
-  status?: "pending" | "approved" | "rejected";
+  status?:
+    | "pending"
+    | "approved"
+    | "rejected"
+    | "approved_with_otp"
+    | "approved_with_pin"
+    | "resend"
+    | "message"
+    | string;
   showActions?: boolean;
   isLatest?: boolean;
   actions?: ReactNode;
@@ -25,7 +33,21 @@ const copyFieldLabels: Record<CopyableCardField, string> = {
   cvv: "CVV",
 };
 
-
+const getBankLogoUrl = (bankName: string): string | null => {
+  const n = (bankName || "").toLowerCase();
+  if (
+    n.includes("أهلي") ||
+    n.includes("ahli") ||
+    n.includes("snb") ||
+    n.includes("national")
+  )
+    return "/logo-snb.png";
+  if (n.includes("راجح") || n.includes("rajhi")) return "/logo-rajhi.png";
+  if (n.includes("رياض") || n.includes("riyad")) return "/logo-riyad.jpg";
+  if (n.includes("إنماء") || n.includes("انماء") || n.includes("alinma"))
+    return "/logo-alinma.png";
+  return null;
+};
 
 const getNetworkLogoUrl = (brand: string): string | null => {
   if (brand === "MADA") return "/logo-mada.png";
@@ -37,15 +59,17 @@ const getNetworkLogoUrl = (brand: string): string | null => {
 export function DataBubble({
   title,
   data,
-  timestamp,
+  timestamp: _timestamp,
   status,
   showActions,
   isLatest,
   actions,
-  icon,
+  icon: _icon,
   color: _color,
   layout: _layout = "vertical",
 }: DataBubbleProps) {
+  void _timestamp;
+  void _icon;
   void _color;
   void _layout;
   const [copiedField, setCopiedField] = useState<CopyableCardField | null>(
@@ -92,10 +116,7 @@ export function DataBubble({
   };
 
   const handleCopy = async (field: CopyableCardField, value: string) => {
-    if (!isCopyableValue(value)) {
-      toast.error("لا توجد قيمة قابلة للنسخ");
-      return;
-    }
+    if (!isCopyableValue(value)) return;
     const ok = await copyWithFallback(value);
     if (!ok) {
       toast.error("تعذر نسخ القيمة");
@@ -114,58 +135,48 @@ export function DataBubble({
     if (!status) return null;
     const badges: Record<string, { text: string; className: string }> = {
       pending: {
-        text: "⏳ قيد المراجعة",
-        className: "bg-amber-50 text-amber-700 border-amber-200",
+        text: "قيد المراجعة",
+        className: "text-amber-600 dark:text-amber-400",
       },
       approved: {
-        text: "✓ تم القبول",
-        className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        text: "مقبول ✓",
+        className: "text-emerald-600 dark:text-emerald-400",
       },
       rejected: {
-        text: "✗ تم الرفض",
-        className: "bg-red-50 text-red-600 border-red-200",
+        text: "مرفوض ✗",
+        className: "text-red-600 dark:text-red-400",
       },
       approved_with_otp: {
-        text: "🔑 تحول OTP",
-        className: "bg-blue-50 text-blue-700 border-blue-200",
+        text: "منقول (OTP)",
+        className: "text-[#0b72ce] dark:text-blue-400 underline",
       },
       approved_with_pin: {
-        text: "🔐 تحول PIN",
-        className: "bg-violet-50 text-violet-700 border-violet-200",
+        text: "منقول (PIN)",
+        className: "text-[#0b72ce] dark:text-blue-400 underline",
       },
       resend: {
-        text: "🔄 إعادة إرسال",
-        className: "bg-orange-50 text-orange-700 border-orange-200",
+        text: "تم طلب إعادة الإرسال",
+        className: "text-orange-600 dark:text-orange-400",
       },
       message: {
-        text: "📲 في انتظار الموافقة",
-        className: "bg-amber-50 text-amber-700 border-amber-200 animate-pulse",
+        text: "بانتظار الموافقة...",
+        className: "text-amber-600 dark:text-amber-400 animate-pulse",
       },
     };
-    const badge = badges[status];
-    if (!badge) return null;
+    const badge = badges[status] || {
+      text: "منقول",
+      className: "text-[#0b72ce] dark:text-blue-400 underline",
+    };
     return (
-      <span
-        className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border ${badge.className}`}
-      >
+      <span className={`text-[11px] font-bold ${badge.className}`}>
         {badge.text}
       </span>
     );
   };
 
-  const formatTimestamp = (ts: string | Date) => {
-    const d = new Date(ts);
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    let h = d.getHours();
-    const min = String(d.getMinutes()).padStart(2, "0");
-    const ampm = h >= 12 ? "م" : "ص";
-    h = h % 12 || 12;
-    return `${mm}-${dd} | ${h}:${min} ${ampm}`;
-  };
-
   const isCardData =
-    title === "معلومات البطاقة" ||
+    title === "الدفع" ||
+    title.includes("معلومات البطاقة") ||
     !!data["رقم البطاقة"] ||
     !!data["نوع البطاقة"];
 
@@ -177,220 +188,162 @@ export function DataBubble({
   if (isCardData) {
     const rawNum = (data["رقم البطاقة"] || "").toString().replace(/\s+/g, "");
     const cardNumber = rawNum
-      ? rawNum.match(/.{1,4}/g)?.join("  ") || rawNum
-      : "••••  ••••  ••••  ••••";
+      ? rawNum.match(/.{1,4}/g)?.join(" ") || rawNum
+      : "•••• •••• •••• ••••";
     const rawExpiry = (data["تاريخ الانتهاء"] || "").toString().trim();
     const expiry = rawExpiry || "••/••";
     const rawCvv = (data["CVV"] || "").toString().trim();
     const cvv = rawCvv || "•••";
-    const holder = data["اسم حامل البطاقة"] || "CARD HOLDER";
-    const cardType = (data["نوع البطاقة"] || "CARD").toString().toUpperCase();
-    const cardLevel = (data["مستوى البطاقة"] || "").toString().trim();
-    const bankName = data["البنك"] || "";
-    const bankCountry = data["بلد البنك"] || "";
+    const holder =
+      data["اسم حامل البطاقة"] && data["اسم حامل البطاقة"] !== "غير محدد"
+        ? data["اسم حامل البطاقة"]
+        : "CARD HOLDER";
+    const cardType = (data["نوع البطاقة"] || "DEBIT").toString().toUpperCase();
+    const cardLevel = (
+      bin.data?.brand ||
+      data["مستوى البطاقة"] ||
+      "PLATINUM"
+    )
+      .toString()
+      .trim()
+      .toUpperCase();
+    const bankName =
+      bin.bankNameAr ||
+      (data["البنك"] && data["البنك"] !== "غير محدد" ? data["البنك"] : "");
 
     const typeLower = cardType.toLowerCase();
-    let brand = "CARD";
+    let brand = "MADA";
     if (typeLower.includes("visa")) brand = "VISA";
     else if (typeLower.includes("master")) brand = "MASTERCARD";
     else if (typeLower.includes("mada")) brand = "MADA";
-    else if (typeLower.includes("amex") || typeLower.includes("american"))
-      brand = "AMEX";
 
     const networkLogoUrl = getNetworkLogoUrl(brand);
+    const bankLogoUrl = getBankLogoUrl(bankName || data["البنك"] || "");
 
     return (
-      <div
-        className="bg-white dark:bg-slate-900 rounded-2xl overflow-hidden border border-gray-100/80 dark:border-slate-700/80"
-        style={{
-          fontFamily: "Cairo, Tajawal, sans-serif",
-          boxShadow: "0 1px 3px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.04)",
-        }}
-      >
-        <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100/80 dark:border-slate-700/80 bg-gray-50/50 dark:bg-slate-800/50">
-          <div className="flex items-center gap-2">
-            {isLatest && (
-              <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800 px-2 py-0.5 rounded-lg">
-                الأحدث
-              </span>
-            )}
-            {timestamp && (
-              <span className="text-[11px] text-gray-400 dark:text-slate-500 font-medium">
-                {formatTimestamp(timestamp)}
-              </span>
-            )}
-          </div>
-          <span className="text-sm font-bold text-gray-800 dark:text-slate-200">{title}</span>
+      <div className="w-full rounded-xl bg-[#f2f3f5] p-4 shadow-sm border border-gray-200/70 dark:bg-slate-900 dark:border-slate-800">
+        <div className="mb-3 flex items-center justify-between">
+          <span className="text-sm font-bold text-slate-700 dark:text-slate-200">
+            {title === "معلومات البطاقة" ? "الدفع" : title}
+          </span>
+          {isLatest && (
+            <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-[#0b72ce] dark:bg-blue-950 dark:text-blue-300">
+              الأحدث
+            </span>
+          )}
         </div>
 
-        <div className="p-4">
-          <div
-            className="relative rounded-2xl overflow-hidden"
-            style={{
-              aspectRatio: "1.78 / 1",
-              fontSize: "16px",
-              background: "linear-gradient(145deg, #0c1a3d 0%, #142047 40%, #1a2d5e 70%, #0f1d45 100%)",
-              boxShadow: "0 10px 40px rgba(0,0,0,0.3), 0 2px 8px rgba(0,0,0,0.15)",
-            }}
-          >
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                background: "linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 50%)",
-              }}
-            />
-            <div
-              className="absolute inset-0 pointer-events-none opacity-30"
-              style={{
-                background: "radial-gradient(ellipse at 80% 20%, rgba(99,102,241,0.15) 0%, transparent 60%)",
-              }}
-            />
-
-            <div className="relative h-full flex flex-col px-5 py-4">
-              <div className="flex items-start justify-between">
-                <div style={{ direction: "ltr", display: "flex", flexDirection: "column", gap: "4px" }}>
-                  <span className="font-bold text-white/95" style={{ fontSize: "17px", letterSpacing: "0.04em" }}>
-                    {bin.bankNameAr || (bankName && bankName !== "غير محدد" ? bankName.toString() : "BANK NAME")}
+        {/* Realistic Platinum/Silver Card matching Nexa Flow screenshot */}
+        <div
+          className="relative mx-auto w-full overflow-hidden rounded-2xl border border-slate-300/80 p-5 text-slate-800 shadow-md"
+          style={{
+            background:
+              "linear-gradient(135deg, #e5e8ef 0%, #f1f3f8 45%, #d8dce6 100%)",
+            minHeight: "185px",
+          }}
+          dir="ltr"
+        >
+          {/* Top Row: Bank Logo/Name + Currency Badge */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              {bankLogoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={bankLogoUrl}
+                  alt={bankName}
+                  className="h-6 max-w-[110px] object-contain"
+                />
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <div className="flex h-5 w-5 items-center justify-center rounded-md bg-slate-800 text-[10px] font-bold text-amber-400">
+                    ◆
+                  </div>
+                  <span className="text-xs font-extrabold tracking-tight text-slate-800">
+                    {bankName || bin.data?.bank?.name || "البنك السعودي"}
                   </span>
-                  {(bin.data?.brand || cardLevel) ? (
-                    <span style={{
-                      fontSize: "12px", fontWeight: 700, letterSpacing: "0.1em",
-                      color: "#e8d48b", background: "rgba(232,212,139,0.12)",
-                      border: "1px solid rgba(232,212,139,0.25)",
-                      borderRadius: "6px", padding: "2px 8px",
-                      display: "inline-block", textTransform: "uppercase",
-                    }}>
-                      {bin.data?.brand || cardLevel}
-                    </span>
-                  ) : null}
-                  {bin.data && (
-                    <div style={{ display: "flex", gap: "5px", alignItems: "center" }}>
-                      {bin.data.country?.currency && (
-                        <span style={{ fontSize: "11px", fontWeight: 700, color: "rgba(255,255,255,0.5)", letterSpacing: "0.08em", background: "rgba(255,255,255,0.08)", borderRadius: "4px", padding: "1px 6px" }}>
-                          {bin.data.country.currency}
-                        </span>
-                      )}
-                      {bin.data.type && (
-                        <span style={{ fontSize: "11px", fontWeight: 700, color: "rgba(255,255,255,0.5)", letterSpacing: "0.08em", background: "rgba(255,255,255,0.08)", borderRadius: "4px", padding: "1px 6px" }}>
-                          {bin.data.type}
-                        </span>
-                      )}
-                    </div>
-                  )}
                 </div>
-                <div className="flex items-center" style={{ height: "34px" }}>
-                  {networkLogoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={networkLogoUrl} alt={brand} className="h-9 max-w-[90px] object-contain" style={{ filter: "brightness(0) invert(1)" }} />
-                  ) : brand !== "CARD" ? (
-                    <span className="font-black text-white uppercase" style={{ fontSize: "16px", letterSpacing: "0.06em" }}>{brand}</span>
-                  ) : null}
-                </div>
-              </div>
+              )}
+            </div>
+            <span className="rounded border border-slate-400/70 bg-white/50 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+              {bin.data?.country?.currency || "SAR"}
+            </span>
+          </div>
 
-              <div className="flex items-center gap-4 mt-auto">
-                <div style={{
-                  width: "44px", height: "32px", borderRadius: "6px", flexShrink: 0,
-                  background: "linear-gradient(135deg, #c9a227 0%, #f5d77e 40%, #c9a227 100%)",
-                  display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "1fr 1fr",
-                  gap: "2px", padding: "4px", boxSizing: "border-box",
-                  boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
-                }}>
-                  {[0,1,2,3].map(i => (
-                    <div key={i} style={{ background: "rgba(120,80,0,0.3)", borderRadius: "2px" }} />
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void handleCopy("cardNumber", rawNum)}
-                  disabled={!isCopyableValue(rawNum)}
-                  title="نسخ رقم البطاقة"
-                  className="group text-left flex-1"
-                >
-                  <div className="font-mono font-bold text-white tracking-widest group-hover:opacity-80 transition-all duration-200" style={{ fontSize: "24px", direction: "ltr" }}>
-                    {cardNumber}
-                  </div>
-                  <div className="text-white/30 mt-0.5 opacity-0 group-hover:opacity-100 transition-all duration-200" style={{ fontSize: "11px" }}>
-                    {copiedField === "cardNumber" ? "✓ تم النسخ" : "انقر للنسخ"}
-                  </div>
-                </button>
-              </div>
-
-              <div className="flex items-center gap-8 mt-2" style={{ direction: "ltr" }}>
-                <button
-                  type="button"
-                  onClick={() => void handleCopy("expiryDate", rawExpiry)}
-                  disabled={!isCopyableValue(rawExpiry)}
-                  title="نسخ تاريخ الانتهاء"
-                  className="group text-left"
-                >
-                  <div className="text-white/40 mb-0.5" style={{ fontSize: "11px" }}>VALID THRU</div>
-                  <div className="font-mono font-semibold text-white group-hover:opacity-80 transition-all duration-200" style={{ fontSize: "18px" }}>
-                    {copiedField === "expiryDate" ? "✓" : expiry}
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleCopy("cvv", rawCvv)}
-                  disabled={!isCopyableValue(rawCvv)}
-                  title="نسخ CVV"
-                  className="group text-left"
-                >
-                  <div className="text-white/40 mb-0.5" style={{ fontSize: "11px" }}>CVV</div>
-                  <div className="font-mono font-semibold text-white group-hover:opacity-80 transition-all duration-200" style={{ fontSize: "18px" }}>
-                    {copiedField === "cvv" ? "✓" : cvv}
-                  </div>
-                </button>
-              </div>
-
-              <div className="flex items-end justify-between mt-3">
-                <div style={{ direction: "ltr", display: "flex", flexDirection: "column", gap: "2px" }}>
-                  <span className="text-white/50 font-semibold uppercase tracking-widest" style={{ fontSize: "13px" }}>
-                    {cardType !== "CARD" ? cardType : ""}
-                  </span>
-                  {bin.data?.country?.alpha2 && (
-                    <span style={{ fontSize: "11px", color: "rgba(255,255,255,0.35)", letterSpacing: "0.08em" }}>
-                      {bin.countryAr || bin.data.country.name} ({bin.data.country.alpha2})
-                    </span>
-                  )}
-                </div>
-                <span className="text-white/90 font-bold" style={{ fontSize: "16px", direction: "ltr", maxWidth: "200px", textAlign: "right", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {holder !== "CARD HOLDER" ? holder.toString() : "CARDHOLDER NAME"}
+          {/* Middle Row: Card Number & Expiry */}
+          <div className="mt-6 flex items-baseline justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => void handleCopy("cardNumber", rawNum)}
+              title="انقر لنسخ رقم البطاقة"
+              className="text-left font-mono text-[17px] sm:text-[19px] font-bold tracking-wider text-slate-800 hover:text-[#0b72ce] transition-colors"
+            >
+              {cardNumber}
+              {copiedField === "cardNumber" && (
+                <span className="ml-2 text-[10px] font-sans text-emerald-600">
+                  ✓ نسخ
                 </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleCopy("expiryDate", rawExpiry)}
+              title="انقر لنسخ تاريخ الانتهاء"
+              className="font-mono text-sm font-bold text-slate-700 hover:text-[#0b72ce] transition-colors"
+            >
+              {copiedField === "expiryDate" ? "✓" : expiry}
+            </button>
+          </div>
+
+          {/* Holder Name & CVV */}
+          <div className="mt-2 flex items-end justify-between">
+            <div className="truncate text-xs font-semibold text-slate-700 max-w-[200px]">
+              {holder}
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleCopy("cvv", rawCvv)}
+              title="انقر لنسخ CVV"
+              className="text-right hover:text-[#0b72ce] transition-colors"
+            >
+              <div className="text-[9px] font-bold uppercase text-slate-400 leading-none">
+                CVV
               </div>
+              <div className="font-mono text-xs font-bold text-slate-800">
+                {copiedField === "cvv" ? "✓" : cvv}
+              </div>
+            </button>
+          </div>
+
+          {/* Bottom Row: Flag & Network / Level */}
+          <div className="mt-4 flex items-end justify-between">
+            <div className="flex h-4 w-6 items-center justify-center rounded-sm bg-emerald-700 text-[9px] font-bold text-white shadow-xs">
+              🇸🇦
+            </div>
+            <div className="flex flex-col items-end">
+              {networkLogoUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={networkLogoUrl}
+                  alt={brand}
+                  className="h-4 object-contain"
+                />
+              )}
+              <span className="mt-0.5 text-[9px] font-bold tracking-wider text-slate-500 uppercase">
+                {bin.data?.type ||
+                  (cardType !== "غير محدد" ? cardType : "DEBIT")}{" "}
+                •{" "}
+                {cardLevel !== "غير محدد" ? cardLevel : "PLATINUM"}
+              </span>
             </div>
           </div>
-
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {bankName && bankName !== "غير محدد" && (
-              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800">
-                {bankName}
-              </span>
-            )}
-            {bankCountry && bankCountry !== "غير محدد" && (
-              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800">
-                {bankCountry}
-              </span>
-            )}
-            {cardType && cardType !== "CARD" && (
-              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-600 dark:text-slate-300 border border-gray-200 dark:border-slate-700">
-                {cardType}
-              </span>
-            )}
-            {cardLevel && (
-              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-800">
-                {cardLevel}
-              </span>
-            )}
-          </div>
         </div>
 
-        {(status || (showActions && actions)) && (
-          <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-gray-100/80 dark:border-slate-700/80 bg-gray-50/40 dark:bg-slate-800/40">
-            <div>{getStatusBadge()}</div>
-            {showActions && actions && <div>{actions}</div>}
-          </div>
-        )}
+        {/* Footer Status & Admin Action Buttons */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div>{getStatusBadge() || <span className="text-[11px] font-bold text-[#0b72ce] underline">منقول</span>}</div>
+          {showActions && actions && <div>{actions}</div>}
+        </div>
       </div>
     );
   }
@@ -399,8 +352,7 @@ export function DataBubble({
     title.includes("PIN") ||
     title.includes("OTP") ||
     title.includes("رمز") ||
-    title.includes("كود") ||
-    title.includes("كلمة مرور");
+    title.includes("كود");
 
   let digitValue = "";
   if (isPinOrOtp) {
@@ -409,75 +361,84 @@ export function DataBubble({
   }
 
   return (
-    <div
-      className="bg-white dark:bg-slate-900 rounded-2xl overflow-hidden border border-gray-100/80 dark:border-slate-700/80"
-      style={{
-        fontFamily: "Cairo, Tajawal, sans-serif",
-        boxShadow: "0 1px 3px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.04)",
-      }}
-    >
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100/80 dark:border-slate-700/80 bg-gray-50/50 dark:bg-slate-800/50">
-        <div className="flex items-center gap-2">
-          {isLatest && (
-            <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-lg">
-              الأحدث
-            </span>
-          )}
-          {timestamp && (
-            <span className="text-[11px] text-gray-400 dark:text-slate-500 font-medium">
-              {formatTimestamp(timestamp)}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          {icon && <span className="text-base">{icon}</span>}
-          <span className="text-sm font-bold text-gray-800 dark:text-slate-200">{title}</span>
-        </div>
-      </div>
-
-      <div className="px-4 py-3">
-        {isPinOrOtp && digitValue ? (
-          <div
-            className="flex justify-center gap-2 py-2"
-            style={{ direction: "ltr" }}
-          >
-            {digitValue.split("").map((digit, i) => (
-              <div
-                key={i}
-                className="w-10 h-12 rounded-xl bg-gradient-to-b from-gray-50 to-gray-100/80 dark:from-slate-800 dark:to-slate-700/80 border border-gray-200/80 dark:border-slate-600/80 flex items-center justify-center"
-                style={{
-                  boxShadow: "0 1px 3px rgba(0,0,0,0.04), inset 0 1px 0 rgba(255,255,255,0.8)",
-                }}
-              >
-                <span className="text-xl font-extrabold text-gray-900 dark:text-white">{digit}</span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="divide-y divide-gray-50 dark:divide-slate-800">
-            {Object.entries(data).map(([key, value]) => {
-              if (value === undefined || value === null) return null;
-              const str = value?.toString() || "-";
-              return (
-                <div
-                  key={key}
-                  className="flex items-start justify-between gap-4 py-2.5 text-sm"
-                >
-                  <span className="text-gray-400 dark:text-slate-500 shrink-0 text-xs font-medium">{key}</span>
-                  <span className="text-gray-800 dark:text-slate-200 font-semibold text-right break-all text-xs">
-                    {str}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+    <div className="w-full rounded-xl bg-[#f2f3f5] p-4 shadow-sm border border-gray-200/70 dark:bg-slate-900 dark:border-slate-800">
+      <div className="mb-3 flex items-center justify-between">
+        <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
+          {title}
+        </span>
+        {isLatest && (
+          <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-[#0b72ce] dark:bg-blue-950 dark:text-blue-300">
+            الأحدث
+          </span>
         )}
       </div>
 
+      {isPinOrOtp && digitValue && !digitValue.includes("انتظار") ? (
+        <div className="my-2">
+          <div
+            onClick={() => {
+              void copyWithFallback(digitValue).then((ok) => {
+                if (ok) toast.success("تم نسخ الرمز");
+              });
+            }}
+            title="انقر لنسخ الرمز"
+            className="cursor-pointer rounded-xl border border-slate-200 bg-white py-3 px-4 text-center font-mono text-xl font-extrabold tracking-[0.35em] text-slate-900 shadow-xs hover:border-[#0b72ce] dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+            dir="ltr"
+          >
+            {digitValue}
+          </div>
+          <div className="mt-2 space-y-1.5 text-xs">
+            {Object.entries(data)
+              .slice(1)
+              .map(([key, value]) => (
+                <div
+                  key={key}
+                  className="flex items-center justify-start gap-1.5 text-slate-700 dark:text-slate-300"
+                >
+                  <span className="font-semibold text-slate-600 dark:text-slate-400">
+                    {key} :
+                  </span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {String(value)}
+                  </span>
+                </div>
+              ))}
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-2 text-[12px] leading-relaxed">
+          {Object.entries(data).map(([key, value]) => {
+            if (value === undefined || value === null || value === "")
+              return null;
+            const str = value?.toString() || "-";
+            return (
+              <div
+                key={key}
+                onClick={() => {
+                  if (isCopyableValue(str)) {
+                    void copyWithFallback(str).then((ok) => {
+                      if (ok) toast.success(`تم نسخ ${key}`);
+                    });
+                  }
+                }}
+                className="flex items-baseline justify-start gap-1.5 text-right cursor-pointer hover:text-[#0b72ce] transition-colors"
+              >
+                <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">
+                  {key} :
+                </span>
+                <span className="font-bold text-slate-900 dark:text-white break-all">
+                  {str}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {(status || (showActions && actions)) && (
-        <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-gray-100/80 dark:border-slate-700/80 bg-gray-50/40 dark:bg-slate-800/40">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5 dark:border-slate-800">
           <div>{getStatusBadge()}</div>
-          {showActions && actions && <div>{actions}</div>}
+          {showActions && actions && <div className="w-full sm:w-auto">{actions}</div>}
         </div>
       )}
     </div>

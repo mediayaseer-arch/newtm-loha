@@ -1,6 +1,12 @@
 import "server-only";
 
+import { headers } from "next/headers";
 import { getAuthSupabaseClient } from "@/lib/supabase/server";
+import { getServerSupabaseClient } from "@/lib/server/supabase";
+import {
+  ADMIN_EMAILS_DEFAULT,
+  ADMIN_USER_IDS_DEFAULT,
+} from "@/lib/supabase/config";
 
 export class AuthorizationError extends Error {
   constructor(
@@ -13,24 +19,43 @@ export class AuthorizationError extends Error {
 }
 
 export async function requireAdmin() {
-  const supabase = await getAuthSupabaseClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  let user = null;
 
-  if (error || !user) {
+  try {
+    const headerStore = await headers();
+    const authHeader = headerStore.get("authorization");
+    if (authHeader?.startsWith("Bearer ")) {
+      const token = authHeader.slice(7).trim();
+      if (token) {
+        const serverSupabase = getServerSupabaseClient();
+        const { data } = await serverSupabase.auth.getUser(token);
+        if (data?.user) {
+          user = data.user;
+        }
+      }
+    }
+  } catch {
+    // Fallback to cookie auth
+  }
+
+  if (!user) {
+    const supabase = await getAuthSupabaseClient();
+    const { data, error } = await supabase.auth.getUser();
+    if (!error && data?.user) {
+      user = data.user;
+    }
+  }
+
+  if (!user) {
     throw new AuthorizationError(401, "Authentication required");
   }
 
   const appMetadata = (user.app_metadata || {}) as Record<string, unknown>;
   const email = user.email;
-  const allowedEmails = (process.env.ADMIN_EMAILS || "")
-    .split(",")
+  const allowedEmails = ADMIN_EMAILS_DEFAULT.split(",")
     .map((value) => value.trim().toLowerCase())
     .filter(Boolean);
-  const allowedUserIds = (process.env.ADMIN_SUPABASE_USER_IDS || "")
-    .split(",")
+  const allowedUserIds = ADMIN_USER_IDS_DEFAULT.split(",")
     .map((value) => value.trim())
     .filter(Boolean);
 
