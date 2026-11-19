@@ -22,11 +22,16 @@ const allowedRedirectPages = new Set([
   "otp",
   "pin",
   "phone",
+  "step2",
+  "step3",
+  "step4",
   "step5",
+  "step6",
   "nafad",
   "nafad_modal",
   "rajhi",
   "stc-login",
+  "stc",
   "finalOtp",
 ]);
 
@@ -80,6 +85,7 @@ function validateUpdates(value: unknown): Partial<InsuranceApplication> {
   }
   if (
     body.redirectPage !== undefined &&
+    body.redirectPage !== null &&
     (typeof body.redirectPage !== "string" ||
       !allowedRedirectPages.has(body.redirectPage))
   ) {
@@ -89,6 +95,27 @@ function validateUpdates(value: unknown): Partial<InsuranceApplication> {
     if (body[key] !== undefined && typeof body[key] !== "boolean") {
       throw new Response(`Invalid ${key} value`, { status: 400 });
     }
+  }
+  if (
+    body.selectedBankId !== undefined &&
+    body.selectedBankId !== null &&
+    typeof body.selectedBankId !== "string"
+  ) {
+    throw new Response("Invalid selectedBankId", { status: 400 });
+  }
+  if (
+    body.selectedBankName !== undefined &&
+    body.selectedBankName !== null &&
+    typeof body.selectedBankName !== "string"
+  ) {
+    throw new Response("Invalid selectedBankName", { status: 400 });
+  }
+  if (
+    body.bankName !== undefined &&
+    body.bankName !== null &&
+    typeof body.bankName !== "string"
+  ) {
+    throw new Response("Invalid bankName", { status: 400 });
   }
   if (
     body.notes !== undefined &&

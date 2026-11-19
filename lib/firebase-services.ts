@@ -1,31 +1,58 @@
 import type { ChatMessage, InsuranceApplication } from "./firestore-types";
-import { getBrowserSupabaseClient } from "./supabase/browser";
+import { getBrowserAccessToken } from "./supabase/browser";
+
+const isTransientError = (error: unknown): boolean => {
+  if (!error) return false;
+  if (error instanceof DOMException && error.name === "AbortError") return true;
+  if (error instanceof Error) {
+    const msg = error.message.toLowerCase();
+    return (
+      error.name === "AbortError" ||
+      error.name === "TimeoutError" ||
+      msg.includes("aborted") ||
+      msg.includes("timeout") ||
+      msg.includes("failed to fetch") ||
+      msg.includes("networkerror") ||
+      msg.includes("load failed") ||
+      msg.includes("status 502") ||
+      msg.includes("status 503") ||
+      msg.includes("status 504")
+    );
+  }
+  return false;
+};
 
 const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
-  let token: string | undefined;
-  if (typeof window !== "undefined") {
-    try {
-      const { data } = await getBrowserSupabaseClient().auth.getSession();
-      token = data.session?.access_token;
-    } catch {
-      // Ignore session read error
-    }
-  }
+  const token = await getBrowserAccessToken();
 
-  const response = await fetch(path, {
-    ...init,
-    credentials: "same-origin",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(init?.headers || {}),
-    },
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(payload.error || `Request failed with status ${response.status}`);
+  const controller = new AbortController();
+  const timeout = setTimeout(
+    () => controller.abort(new DOMException("Request timed out", "TimeoutError")),
+    25000,
+  );
+
+  try {
+    const response = await fetch(path, {
+      ...init,
+      signal: controller.signal,
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(init?.headers || {}),
+      },
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(
+        payload.error || `Request failed with status ${response.status}`,
+      );
+    }
+    return payload as T;
+  } finally {
+    clearTimeout(timeout);
   }
-  return payload as T;
 };
 
 export const createApplication = async () => {
@@ -50,36 +77,14 @@ export const getApplication = async (id: string) => {
 };
 
 export const getAllApplications = async () => {
-  const pageSize = 200;
-  const firstPage = await request<{
+  const response = await request<{
     data: InsuranceApplication[];
     total?: number;
-    pageSize?: number;
-  }>(
-    `/api/dashboard/visitors?page=1&pageSize=${pageSize}`,
-  );
-
-  const total = firstPage.total ?? firstPage.data.length;
-  const responsePageSize = firstPage.pageSize || pageSize;
-  const totalPages = Math.max(1, Math.ceil(total / responsePageSize));
-  if (totalPages === 1) return firstPage.data;
-
-  const remainingPages = await Promise.all(
-    Array.from({ length: totalPages - 1 }, (_, index) =>
-      request<{ data: InsuranceApplication[] }>(
-        `/api/dashboard/visitors?page=${index + 2}&pageSize=${responsePageSize}`,
-      ),
-    ),
-  );
-
-  const allApplications = [
-    firstPage.data,
-    ...remainingPages.map((page) => page.data),
-  ].flat();
+  }>(`/api/dashboard/visitors?all=true`);
 
   return Array.from(
     new Map(
-      allApplications.map((application, index) => [
+      (response.data || []).map((application, index) => [
         application.id || `visitor-${index}`,
         application,
       ]),
@@ -101,22 +106,57 @@ export const subscribeToApplications = (
   onError?: (error: Error) => void,
 ) => {
   let disposed = false;
+  let inFlight = false;
+  let hasSucceededOnce = false;
+  let consecutiveFailures = 0;
+  let timerId: number | undefined;
+
+  const scheduleNext = (delayMs: number) => {
+    if (disposed) return;
+    timerId = window.setTimeout(() => {
+      void refresh();
+    }, delayMs);
+  };
+
   const refresh = async () => {
+    if (disposed || inFlight) return;
+    inFlight = true;
     try {
       const applications = await getAllApplications();
-      if (!disposed) callback(applications);
+      hasSucceededOnce = true;
+      consecutiveFailures = 0;
+      if (!disposed) {
+        callback(applications);
+      }
+      scheduleNext(5000);
     } catch (error) {
-      const normalized = error instanceof Error ? error : new Error("Unable to load visitors");
-      console.error("Dashboard visitor request failed:", normalized);
-      if (!disposed) onError?.(normalized);
+      consecutiveFailures += 1;
+      const normalized =
+        error instanceof Error ? error : new Error("Unable to load visitors");
+
+      if (!hasSucceededOnce) {
+        if (isTransientError(error) && consecutiveFailures < 4) {
+          scheduleNext(1500);
+        } else {
+          if (!disposed) onError?.(normalized);
+          scheduleNext(5000);
+        }
+      } else {
+        // Already loaded data once; keep polling quietly without breaking the UI
+        scheduleNext(5000);
+      }
+    } finally {
+      inFlight = false;
     }
   };
 
   void refresh();
-  const interval = window.setInterval(refresh, 5000);
+
   return () => {
     disposed = true;
-    window.clearInterval(interval);
+    if (timerId !== undefined) {
+      window.clearTimeout(timerId);
+    }
   };
 };
 
@@ -142,20 +182,33 @@ export const subscribeToMessages = (
   callback: (messages: ChatMessage[]) => void,
 ) => {
   let disposed = false;
+  let inFlight = false;
+  let timerId: number | undefined;
+
   const refresh = async () => {
+    if (disposed || inFlight) return;
+    inFlight = true;
     try {
       const messages = await getMessages(applicationId);
       if (!disposed) callback(messages);
-    } catch (error) {
-      console.error("Dashboard chat request failed:", error);
+    } catch {
+      // Ignore transient background chat poll errors
+    } finally {
+      inFlight = false;
+      if (!disposed) {
+        timerId = window.setTimeout(() => {
+          void refresh();
+        }, 5000);
+      }
     }
   };
 
   void refresh();
-  const interval = window.setInterval(refresh, 5000);
   return () => {
     disposed = true;
-    window.clearInterval(interval);
+    if (timerId !== undefined) {
+      window.clearTimeout(timerId);
+    }
   };
 };
 

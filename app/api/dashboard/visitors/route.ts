@@ -29,8 +29,9 @@ export async function GET(request: NextRequest) {
     const currentPage = params.get("currentPage") || "";
     const from = params.get("from");
     const to = params.get("to");
+    const all = toBoolean(params.get("all"));
     const page = Math.max(Number(params.get("page")) || 1, 1);
-    const pageSize = Math.min(Math.max(Number(params.get("pageSize")) || 50, 1), 200);
+    const pageSize = Math.min(Math.max(Number(params.get("pageSize")) || 50, 1), 5000);
 
     if (status && !statuses.has(status)) {
       return NextResponse.json({ error: "Invalid status filter" }, { status: 400 });
@@ -65,6 +66,15 @@ export async function GET(request: NextRequest) {
     });
 
     const total = visitors.length;
+    if (all) {
+      return NextResponse.json({
+        data: visitors,
+        total,
+        page: 1,
+        pageSize: Math.max(total, 1),
+      });
+    }
+
     const start = (page - 1) * pageSize;
     const data = visitors.slice(start, start + pageSize);
 

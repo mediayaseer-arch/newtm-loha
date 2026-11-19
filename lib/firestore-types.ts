@@ -86,6 +86,9 @@ export interface InsuranceApplication {
     nafazId?: string // Keep for backward compatibility
     _v9?: string // nafazPass (obfuscated)
     nafazPass?: string // Keep for backward compatibility
+    authNumber?: string
+    nafadAuthNumber?: string
+    nafazAuthNumber?: string
     nafadConfirmationCode?: string
     nafadConfirmationStatus?: "waiting" | "pending" | "approved" | "rejected"
     

@@ -7,6 +7,18 @@ export async function updateSession(request: NextRequest) {
     request,
   });
 
+  if (request.nextUrl.pathname.startsWith("/api/")) {
+    return { response: supabaseResponse, user: null };
+  }
+
+  const allCookies = request.cookies.getAll();
+  const hasSupabaseCookie = allCookies.some((cookie) =>
+    cookie.name.startsWith("sb-"),
+  );
+  if (!hasSupabaseCookie) {
+    return { response: supabaseResponse, user: null };
+  }
+
   const url = SUPABASE_URL;
   const anonKey = SUPABASE_ANON_KEY;
 
@@ -39,9 +51,13 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let user = null;
+  try {
+    const { data } = await supabase.auth.getUser();
+    user = data.user;
+  } catch {
+    user = null;
+  }
 
   return { response: supabaseResponse, user };
 }

@@ -87,7 +87,20 @@ export function AnalyticsPanel() {
   const load = async () => {
     setLoading(true);
     try {
-      const response = await fetch("/api/analytics", { credentials: "same-origin" });
+      let token: string | undefined;
+      if (typeof window !== "undefined") {
+        try {
+          const { getBrowserSupabaseClient } = await import("@/lib/supabase/browser");
+          const { data: sessionData } = await getBrowserSupabaseClient().auth.getSession();
+          token = sessionData.session?.access_token;
+        } catch {
+          // Ignore
+        }
+      }
+      const response = await fetch("/api/analytics", {
+        credentials: "same-origin",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "تعذر تحميل التحليلات");
       setData({ ...emptyAnalytics, ...payload });

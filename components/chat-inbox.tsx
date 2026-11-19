@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MessageCircle, RefreshCw, Send, UserRound } from "lucide-react";
 import type { ChatMessage, InsuranceApplication } from "@/lib/firestore-types";
 import { getMessages, sendMessage, subscribeToMessages } from "@/lib/firebase-services";
@@ -11,6 +11,7 @@ export function ChatInbox({ visitors }: { visitors: InsuranceApplication[] }) {
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
+  const messagesScrollRef = useRef<HTMLDivElement | null>(null);
 
   const conversations = useMemo(
     () => [...visitors].sort((a, b) => Number(Boolean(b.isUnread)) - Number(Boolean(a.isUnread))),
@@ -35,6 +36,23 @@ export function ChatInbox({ visitors }: { visitors: InsuranceApplication[] }) {
     void getMessages(visitorId).catch(() => setLoading(false));
     return unsubscribe;
   }, [selected?.id]);
+
+  useEffect(() => {
+    const container = messagesScrollRef.current;
+    if (!container) return;
+    const distanceFromBottom =
+      container.scrollHeight - container.scrollTop - container.clientHeight;
+    // Only auto scroll down if user is near bottom (< 150px)
+    if (distanceFromBottom < 150) {
+      const timer = window.setTimeout(() => {
+        container.scrollTo({
+          top: container.scrollHeight,
+          behavior: "auto",
+        });
+      }, 40);
+      return () => window.clearTimeout(timer);
+    }
+  }, [messages]);
 
   const submit = async () => {
     if (!selected?.id || !draft.trim() || sending) return;
@@ -82,7 +100,7 @@ export function ChatInbox({ visitors }: { visitors: InsuranceApplication[] }) {
             </div>
             <MessageCircle className="h-5 w-5 text-blue-500" />
           </div>
-          <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/60 p-4 dark:bg-slate-950/30">
+          <div ref={messagesScrollRef} className="flex-1 space-y-3 overflow-y-auto bg-slate-50/60 p-4 dark:bg-slate-950/30">
             {!selected ? (
               <div className="grid h-full place-items-center text-sm text-slate-400">لا توجد محادثات بعد</div>
             ) : loading ? (

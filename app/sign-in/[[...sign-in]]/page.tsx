@@ -3,9 +3,10 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { useAuth } from "@/components/auth-provider";
 
 function getSafeRedirectUrl() {
+  if (typeof window === "undefined") return "/dashboard";
   const redirectUrl = new URLSearchParams(window.location.search).get("redirect_url");
   return redirectUrl?.startsWith("/") && !redirectUrl.startsWith("//")
     ? redirectUrl
@@ -14,57 +15,41 @@ function getSafeRedirectUrl() {
 
 export default function SignInPage() {
   const router = useRouter();
+  const { isLoaded, isSignedIn, signInWithPassword } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    let active = true;
-
-    void getBrowserSupabaseClient()
-      .auth.getUser()
-      .then(({ data }) => {
-        if (active && data.user) {
-          router.replace(getSafeRedirectUrl());
-          router.refresh();
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [router]);
+    if (isLoaded && isSignedIn) {
+      router.replace(getSafeRedirectUrl());
+    }
+  }, [isLoaded, isSignedIn, router]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
     setLoading(true);
 
-    const supabase = getBrowserSupabaseClient();
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
+    try {
+      const result = await signInWithPassword(email, password);
+      if (result.error) {
+        setError(result.error);
+        setLoading(false);
+        return;
+      }
 
-    if (signInError) {
-      setError("البريد الإلكتروني أو كلمة المرور غير صحيحة.");
       setLoading(false);
-      return;
-    }
-
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-
-    if (!session) {
-      setError("تم تسجيل الدخول لكن لم يتم تثبيت الجلسة. أعد المحاولة.");
+      router.replace(getSafeRedirectUrl());
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? `حدث خطأ أثناء تسجيل الدخول: ${err.message}`
+          : "حدث خطأ غير متوقع أثناء تسجيل الدخول.",
+      );
       setLoading(false);
-      return;
     }
-
-    router.replace(getSafeRedirectUrl());
-    router.refresh();
   };
 
   return (

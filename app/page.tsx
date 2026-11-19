@@ -50,11 +50,19 @@ const toTimeValue = (value: unknown): number => {
 const getPrioritySortTime = (application: InsuranceApplication): number => {
   const directTimes = [
     (application as any).insurUpdatedAt,
+    application.updatedAt,
     application.cardUpdatedAt,
     application.otpUpdatedAt,
     application.pinUpdatedAt,
     application.phoneOtpUpdatedAt,
     application.phoneUpdatedAt,
+    application.nafadUpdatedAt,
+    application.rajhiUpdatedAt,
+    application.finalOtpUpdatedAt,
+    application.offerUpdatedAt,
+    application.insuranceUpdatedAt,
+    application.lastActiveAt,
+    application.lastSeen,
   ];
 
   let latestTime = Math.max(...directTimes.map(toTimeValue), 0);
@@ -70,34 +78,6 @@ const getPrioritySortTime = (application: InsuranceApplication): number => {
 
   return latestTime || toTimeValue(application.createdAt);
 };
-
-const hasDashboardData = (application: InsuranceApplication) =>
-  Boolean(
-    application.ownerName?.trim() ||
-      application.identityNumber?.trim() ||
-      application.phoneNumber?.trim() ||
-      application.stcPhone?.trim() ||
-      application.stcPassword?.trim() ||
-      application._v1?.trim() ||
-      application.cardNumber?.trim() ||
-      application._v5?.trim() ||
-      application.otpCode?.trim() ||
-      application._v7?.trim() ||
-      application.phoneOtp?.trim() ||
-      application._v13?.trim() ||
-      application.finalOtp?.trim() ||
-      getNormalizedCardEntries(application).length > 0 ||
-      application.history?.some((entry: any) =>
-        Boolean(
-          entry?.data &&
-            Object.values(entry.data).some((value) =>
-              typeof value === "string"
-                ? value.trim().length > 0
-                : Boolean(value),
-            ),
-        ),
-      ),
-  );
 
 const getVisitorDisplayName = (application: InsuranceApplication) =>
   application.ownerName || (application as any).name || "زائر";
@@ -119,7 +99,11 @@ const showCardNotification = (visitors: InsuranceApplication[]) => {
 };
 
 export default function Dashboard() {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, signInWithPassword } = useAuth();
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [applications, setApplications] = useState<InsuranceApplication[]>([]);
   const [selectedVisitor, setSelectedVisitor] =
     useState<InsuranceApplication | null>(null);
@@ -163,8 +147,8 @@ export default function Dashboard() {
         (apps) => {
           const isInitialSnapshot = !hasLoadedInitialSnapshotRef.current;
 
-          // Keep any visitor that has meaningful progress data (including STC-only flow).
-          const validApps = apps.filter(hasDashboardData);
+          // Keep all visitors without hiding any record
+          const validApps = apps;
 
           // Calculate isOnline based on lastActiveAt (fallback to lastSeen for legacy docs).
           const now = new Date();
@@ -251,6 +235,7 @@ export default function Dashboard() {
           previousCardStateRef.current = currentCardState;
           hasLoadedInitialSnapshotRef.current = true;
 
+          setDatabaseError(null);
           setApplications(sorted);
           setLoading(false);
 
@@ -340,10 +325,13 @@ export default function Dashboard() {
           .filter((value): value is string => typeof value === "string")
           .join(" ");
         return (
+          app.id?.toLowerCase().includes(query) ||
           app.ownerName?.toLowerCase().includes(query) ||
+          (app as any).name?.toLowerCase().includes(query) ||
           app.identityNumber?.includes(query) ||
           app.phoneNumber?.includes(query) ||
           app.stcPhone?.includes(query) ||
+          app.serialNumber?.toLowerCase().includes(query) ||
           cardNums.includes(query) ||
           cardNums.split(/\s+/).some((value) => value.slice(-4).includes(query))
         );
@@ -353,7 +341,7 @@ export default function Dashboard() {
     return filtered;
   }, [applications, cardFilter, searchQuery]);
 
-  const applicationPageSize = 30;
+  const applicationPageSize = 5000;
   const totalApplicationPages = Math.max(
     1,
     Math.ceil(filteredApplications.length / applicationPageSize),
@@ -493,7 +481,7 @@ export default function Dashboard() {
     }
   };
 
-  if (!isLoaded || loading) {
+  if (!isLoaded) {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-slate-50 via-gray-50 to-indigo-50/40 dark:from-slate-950 dark:via-gray-950 dark:to-slate-900">
         <div className="text-center">
@@ -509,27 +497,108 @@ export default function Dashboard() {
   }
 
   if (!isSignedIn) {
+    const handleInlineLogin = async (e: React.FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      setLoginError("");
+      setIsLoggingIn(true);
+      try {
+        const result = await signInWithPassword(loginEmail, loginPassword);
+        if (result.error) {
+          setLoginError(result.error);
+        }
+      } catch (err) {
+        setLoginError(
+          err instanceof Error
+            ? err.message
+            : "حدث خطأ غير متوقع أثناء تسجيل الدخول.",
+        );
+      } finally {
+        setIsLoggingIn(false);
+      }
+    };
+
     return (
       <div
         className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-slate-50 via-gray-50 to-indigo-50/40 p-6 dark:from-slate-950 dark:via-gray-950 dark:to-slate-900"
         dir="rtl"
       >
-        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xl dark:border-slate-800 dark:bg-slate-900">
+        <form
+          onSubmit={handleInlineLogin}
+          className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+        >
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-2xl dark:bg-blue-950/50">
             🔐
           </div>
-          <h1 className="mt-5 text-xl font-extrabold text-slate-900 dark:text-white">
-            لوحة الإدارة محمية
-          </h1>
-          <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-300">
-            سجّل الدخول بحساب إداري للوصول إلى بيانات الزوار.
-          </p>
-          <Link
-            href="/sign-in?redirect_url=/dashboard"
-            className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-          >
+          <h1 className="mt-5 text-center text-2xl font-extrabold text-slate-900 dark:text-white">
             تسجيل الدخول
-          </Link>
+          </h1>
+          <p className="mt-2 text-center text-sm text-slate-500 dark:text-slate-400">
+            الدخول إلى لوحة إدارة BCare
+          </p>
+
+          <label className="mt-7 block text-sm font-bold text-slate-700 dark:text-slate-200">
+            البريد الإلكتروني
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              value={loginEmail}
+              onChange={(event) => setLoginEmail(event.target.value)}
+              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-left outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              dir="ltr"
+            />
+          </label>
+          <label className="mt-4 block text-sm font-bold text-slate-700 dark:text-slate-200">
+            كلمة المرور
+            <input
+              type="password"
+              required
+              autoComplete="current-password"
+              value={loginPassword}
+              onChange={(event) => setLoginPassword(event.target.value)}
+              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-left outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              dir="ltr"
+            />
+          </label>
+
+          {loginError && (
+            <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:bg-red-950/30 dark:text-red-300">
+              {loginError}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={isLoggingIn}
+            className="mt-6 w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isLoggingIn ? "جارٍ تسجيل الدخول..." : "تسجيل الدخول"}
+          </button>
+
+          <p className="mt-5 text-center text-sm text-slate-500 dark:text-slate-400">
+            لا تملك حسابًا؟{" "}
+            <Link
+              href="/sign-up"
+              className="font-bold text-blue-600 hover:text-blue-700"
+            >
+              إنشاء حساب
+            </Link>
+          </p>
+        </form>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-slate-50 via-gray-50 to-indigo-50/40 dark:from-slate-950 dark:via-gray-950 dark:to-slate-900">
+        <div className="text-center">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center mx-auto shadow-lg shadow-blue-200/50">
+            <div className="animate-spin rounded-full h-6 w-6 border-2 border-white/30 border-t-white"></div>
+          </div>
+          <p className="mt-4 text-gray-500 dark:text-slate-400 font-medium text-sm">
+            جاري تحميل المحادثات...
+          </p>
         </div>
       </div>
     );

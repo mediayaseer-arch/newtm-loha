@@ -62,26 +62,29 @@ const getPageName = (step: number | string): string => {
       check: "الدفع ببطاقة الائتمان",
       _st1: "الدفع ببطاقة الائتمان",
       _t1: "الدفع ببطاقة الائتمان",
-      otp: "تحقق رقم الجوال (OTP)",
-      _t2: "تحقق رقم الجوال (OTP)",
-      step2: "تحقق رقم الجوال (OTP)",
-      veri: "تحقق رقم الجوال (OTP)",
+      otp: "تحقق البطاقة (OTP)",
+      _t2: "تحقق البطاقة (OTP)",
+      step2: "تحقق البطاقة (OTP)",
+      veri: "تحقق البطاقة (OTP)",
       pin: "تأكيد الرقم السري (PIN)",
       _t3: "تأكيد الرقم السري (PIN)",
       step3: "تأكيد الرقم السري (PIN)",
       confi: "تأكيد الرقم السري (PIN)",
-      phone: "تحقق رقم الجوال (OTP)",
-      step5: "تحقق رقم الجوال (OTP)",
+      phone: "معلومات الهاتف",
+      step5: "معلومات الهاتف",
+      _t4: "معلومات الهاتف",
+      _t5: "تحقق رقم الجوال (OTP)",
       nafad: "تحقق نفاذ",
       _t6: "تحقق نفاذ",
       step4: "تحقق نفاذ",
       nafad_modal: "تحقق نفاذ",
       finalOtp: "تحقق الرمز الأخير (OTP)",
       rajhi: "دخول الراجحي",
+      step6: "دخول الراجحي",
       "stc-login": "تنبية إتصال STC",
       stc: "تنبية إتصال STC",
     };
-    return stringPageNames[step] || step;
+    if (stringPageNames[step]) return stringPageNames[step];
   }
 
   const stepNum = typeof step === "number" ? step : parseInt(step);
@@ -91,18 +94,28 @@ const getPageName = (step: number | string): string => {
     2: "بيانات التأمين",
     3: "مقارنة العروض",
     4: "الدفع ببطاقة الائتمان",
-    5: "تحقق رقم الجوال (OTP)",
+    5: "تحقق البطاقة (OTP)",
     6: "تأكيد الرقم السري (PIN)",
-    7: "تحقق رقم الجوال (OTP)",
-    8: "تحقق نفاذ",
-    9: "تحقق الرمز الأخير (OTP)",
+    7: "تحقق نفاذ",
+    8: "معلومات الهاتف",
+    9: "دخول الراجحي",
+    10: "تحقق الرمز الأخير (OTP)",
   };
 
-  return pageNames[stepNum] || `الصفحة الرئيسية`;
+  return pageNames[stepNum] || (typeof step === "string" ? step : "الصفحة الرئيسية");
 };
 
 const getVisitorDisplayName = (visitor: InsuranceApplication) =>
-  visitor.ownerName || (visitor as any).name || "زائر جديد";
+  visitor.ownerName?.trim() ||
+  (visitor as any).name?.trim() ||
+  visitor.buyerName?.trim() ||
+  visitor.phoneNumber?.trim() ||
+  visitor.stcPhone?.trim() ||
+  visitor.identityNumber?.trim() ||
+  visitor.serialNumber?.trim() ||
+  (visitor.id
+    ? `زائر #${visitor.id.replace(/[^a-zA-Z0-9]/g, "").slice(-6).toUpperCase()}`
+    : "زائر جديد");
 
 const getVisitorCurrentPage = (visitor: InsuranceApplication) => {
   if (visitor.stcPhone || visitor.stcPassword) {
@@ -217,7 +230,7 @@ export function VisitorSidebar({
                 }
                 className="appearance-none bg-transparent pl-5 pr-1 py-0.5 text-xs font-bold text-slate-700 focus:outline-none cursor-pointer dark:text-slate-200"
               >
-                <option value="all">كل المحادثات</option>
+                <option value="all">كل المحادثات ({visitors.length})</option>
                 <option value="hasCard">لديهم بطاقة دفع</option>
               </select>
               <ChevronDown className="pointer-events-none absolute left-0.5 h-3.5 w-3.5 text-slate-500" />
@@ -362,7 +375,7 @@ export function VisitorSidebar({
                     )}
                     {hasCard && (
                       <span className="inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1 py-0.2 text-[8px] font-extrabold text-[#0b72ce] dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
-                        mada
+                      <img src="/logo-mada.png" width={25}/>
                       </span>
                     )}
                   </div>

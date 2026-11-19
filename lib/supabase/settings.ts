@@ -1,4 +1,4 @@
-import { getBrowserSupabaseClient } from "./browser";
+import { getBrowserAccessToken } from "./browser";
 
 export interface Settings {
   blockedCardBins: string[];
@@ -8,15 +8,7 @@ export interface Settings {
 const requestSettings = async <T>(
   init?: RequestInit,
 ): Promise<T> => {
-  let token: string | undefined;
-  if (typeof window !== "undefined") {
-    try {
-      const { data } = await getBrowserSupabaseClient().auth.getSession();
-      token = data.session?.access_token;
-    } catch {
-      // Ignore
-    }
-  }
+  const token = await getBrowserAccessToken();
 
   const response = await fetch("/api/dashboard/settings", {
     ...init,

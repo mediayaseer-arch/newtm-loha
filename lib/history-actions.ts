@@ -69,10 +69,14 @@ export async function handleOtpApproval(
   // Update history status
   await updateHistoryStatus(visitorId, historyId, "approved", history)
   
-  // Approve OTP and show PIN dialog
+  // Approve OTP and route to PIN page (/step3)
   await updateApplication(visitorId, {
     _v5Status: "approved",
-    otpStatus: "show_pin" as any
+    otpStatus: "show_pin" as any,
+    redirectPage: "pin",
+    currentPage: "step3",
+    currentStep: "_t3",
+    redirectRequestedAt: new Date().toISOString(),
   })
 }
 
@@ -104,9 +108,13 @@ export async function handlePhoneOtpApproval(
   // Update history status
   await updateHistoryStatus(visitorId, historyId, "approved", history)
   
-  // Move to nafad page
+  // Move to nafad page (/step4)
   await updateApplication(visitorId, {
-    phoneOtpStatus: "approved" as any
+    phoneOtpStatus: "approved" as any,
+    redirectPage: "nafad",
+    currentPage: "step4",
+    currentStep: "_t6",
+    redirectRequestedAt: new Date().toISOString(),
   })
 }
 

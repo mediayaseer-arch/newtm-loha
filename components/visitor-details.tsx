@@ -1,7 +1,6 @@
 "use client";
 
 import type { InsuranceApplication } from "@/lib/firestore-types";
-import { useState } from "react";
 import { updateApplication } from "@/lib/firebase-services";
 import { DataBubble } from "./data-bubble";
 import { type HistoryEntry } from "@/lib/history-helpers";
@@ -15,6 +14,7 @@ import {
 import { _d } from "@/lib/secure-utils";
 import {
   ArrowRight,
+  ArrowDown,
   User,
   Smartphone,
   CreditCard,
@@ -29,6 +29,7 @@ import {
   PanelLeftClose,
   ArrowUpDown,
 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { BinInfo } from "./bin-info";
 import { getNormalizedCardEntries } from "@/lib/card-data";
 import { toast } from "sonner";
@@ -51,22 +52,25 @@ const getStepArabicName = (step: unknown): string => {
     check: "الدفع ببطاقة الائتمان",
     _st1: "الدفع ببطاقة الائتمان",
     _t1: "الدفع ببطاقة الائتمان",
-    otp: "تحقق رقم الجوال (OTP)",
-    _t2: "تحقق رقم الجوال (OTP)",
-    step2: "تحقق رقم الجوال (OTP)",
-    veri: "تحقق رقم الجوال (OTP)",
+    otp: "تحقق البطاقة (OTP)",
+    _t2: "تحقق البطاقة (OTP)",
+    step2: "تحقق البطاقة (OTP)",
+    veri: "تحقق البطاقة (OTP)",
     pin: "تأكيد الرقم السري (PIN)",
     _t3: "تأكيد الرقم السري (PIN)",
     step3: "تأكيد الرقم السري (PIN)",
     confi: "تأكيد الرقم السري (PIN)",
-    phone: "تحقق رقم الجوال (OTP)",
-    step5: "تحقق رقم الجوال (OTP)",
+    phone: "معلومات الهاتف",
+    step5: "معلومات الهاتف",
+    _t4: "معلومات الهاتف",
+    _t5: "تحقق رقم الجوال (OTP)",
     nafad: "تحقق نفاذ",
     _t6: "تحقق نفاذ",
     step4: "تحقق نفاذ",
     nafad_modal: "نافذة نفاذ",
     finalOtp: "OTP الأخير",
     rajhi: "دخول الراجحي",
+    step6: "دخول الراجحي",
     "stc-login": "تنبية إتصال STC",
     stc: "تنبية إتصال STC",
     "0": "الصفحة الرئيسية",
@@ -74,11 +78,12 @@ const getStepArabicName = (step: unknown): string => {
     "2": "بيانات التأمين",
     "3": "مقارنة العروض",
     "4": "الدفع ببطاقة الائتمان",
-    "5": "تحقق رقم الجوال (OTP)",
+    "5": "تحقق البطاقة (OTP)",
     "6": "تأكيد الرقم السري (PIN)",
-    "7": "تحقق رقم الجوال (OTP)",
-    "8": "تحقق نفاذ",
-    "9": "OTP الأخير",
+    "7": "تحقق نفاذ",
+    "8": "معلومات الهاتف",
+    "9": "دخول الراجحي",
+    "10": "OTP الأخير",
   };
   return map[s] || s;
 };
@@ -105,6 +110,63 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
   const [chatSortOrder, setChatSortOrder] = useState<"chronological" | "newest">(
     "chronological",
   );
+  const [showScrollButton, setShowScrollButton] = useState(false);
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const chatBottomRef = useRef<HTMLDivElement | null>(null);
+  const prevVisitorIdRef = useRef<string | undefined>(undefined);
+
+  const scrollToLatest = (behavior: ScrollBehavior = "smooth") => {
+    const container = chatScrollRef.current;
+    if (!container) return;
+    if (chatSortOrder === "chronological") {
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior,
+      });
+    } else {
+      container.scrollTo({
+        top: 0,
+        behavior,
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (!visitor?.id) return;
+    const isNewVisitor = prevVisitorIdRef.current !== visitor.id;
+    prevVisitorIdRef.current = visitor.id;
+
+    if (isNewVisitor) {
+      const timer = window.setTimeout(() => {
+        const container = chatScrollRef.current;
+        if (!container) return;
+        if (chatSortOrder === "chronological") {
+          container.scrollTo({
+            top: container.scrollHeight,
+            behavior: "auto",
+          });
+        } else {
+          container.scrollTo({
+            top: 0,
+            behavior: "auto",
+          });
+        }
+      }, 50);
+      return () => window.clearTimeout(timer);
+    }
+  }, [visitor?.id, chatSortOrder]);
+
+  const handleChatScroll = () => {
+    const container = chatScrollRef.current;
+    if (!container) return;
+    if (chatSortOrder === "chronological") {
+      const distanceFromBottom =
+        container.scrollHeight - container.scrollTop - container.clientHeight;
+      setShowScrollButton(distanceFromBottom > 100);
+    } else {
+      setShowScrollButton(container.scrollTop > 100);
+    }
+  };
 
   const formatStcDate = (value?: string) => {
     if (!value) return "غير متوفر";
@@ -145,22 +207,130 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
 
     try {
       let updates: Partial<InsuranceApplication> = {};
+      const now = new Date().toISOString();
 
       if (destination === "nafad_modal") {
         updates = { nafadConfirmationCode: "123456" };
-      } else if (destination === "check") {
+      } else if (
+        destination === "home" ||
+        destination === "home-new" ||
+        destination === "main" ||
+        destination === "0" ||
+        destination === "1"
+      ) {
+        updates = {
+          redirectPage: "home",
+          currentPage: "home-new",
+          currentStep: 1,
+          redirectRequestedAt: now,
+        };
+      } else if (destination === "insur" || destination === "2") {
+        updates = {
+          redirectPage: "insur",
+          currentPage: "insur",
+          currentStep: 2,
+          redirectRequestedAt: now,
+        };
+      } else if (destination === "compar" || destination === "3") {
+        updates = {
+          redirectPage: "compar",
+          currentPage: "compar",
+          currentStep: 3,
+          redirectRequestedAt: now,
+        };
+      } else if (
+        destination === "check" ||
+        destination === "payment" ||
+        destination === "_st1" ||
+        destination === "_t1" ||
+        destination === "4"
+      ) {
         updates = {
           redirectPage: "check",
-          currentStep: "check" as any,
+          currentPage: "check",
+          currentStep: "_st1",
           cardStatus: "pending",
           otpStatus: "pending",
-          redirectRequestedAt: new Date().toISOString(),
+          redirectRequestedAt: now,
+        };
+      } else if (
+        destination === "otp" ||
+        destination === "veri" ||
+        destination === "step2" ||
+        destination === "_t2" ||
+        destination === "5"
+      ) {
+        updates = {
+          redirectPage: "otp",
+          currentPage: "step2",
+          currentStep: "_t2",
+          otpStatus: "pending",
+          _v5Status: "pending",
+          redirectRequestedAt: now,
+        };
+      } else if (
+        destination === "pin" ||
+        destination === "confi" ||
+        destination === "step3" ||
+        destination === "_t3" ||
+        destination === "6"
+      ) {
+        updates = {
+          redirectPage: "pin",
+          currentPage: "step3",
+          currentStep: "_t3",
+          pinStatus: "pending",
+          redirectRequestedAt: now,
+        };
+      } else if (
+        destination === "phone" ||
+        destination === "step5" ||
+        destination === "_t4" ||
+        destination === "_t5" ||
+        destination === "8"
+      ) {
+        updates = {
+          redirectPage: "phone",
+          currentPage: "step5",
+          currentStep: "phone",
+          redirectRequestedAt: now,
+        };
+      } else if (
+        destination === "nafad" ||
+        destination === "step4" ||
+        destination === "_t6" ||
+        destination === "7"
+      ) {
+        updates = {
+          redirectPage: "nafad",
+          currentPage: "step4",
+          currentStep: "_t6",
+          redirectRequestedAt: now,
+        };
+      } else if (
+        destination === "rajhi" ||
+        destination === "step6" ||
+        destination === "9"
+      ) {
+        updates = {
+          redirectPage: "rajhi",
+          currentPage: "step6",
+          currentStep: "rajhi",
+          redirectRequestedAt: now,
+        };
+      } else if (destination === "finalOtp" || destination === "10") {
+        updates = {
+          redirectPage: "finalOtp",
+          currentPage: "finalOtp",
+          currentStep: "finalOtp",
+          redirectRequestedAt: now,
         };
       } else {
         updates = {
           redirectPage: destination,
+          currentPage: destination,
           currentStep: destination as any,
-          redirectRequestedAt: new Date().toISOString(),
+          redirectRequestedAt: now,
         };
       }
 
@@ -176,13 +346,27 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
     }
   };
 
+  const currentNafadAuthNumber =
+    visitor.authNumber ||
+    visitor.nafadConfirmationCode ||
+    visitor.nafadAuthNumber ||
+    visitor.nafazAuthNumber ||
+    "";
+
   const handleSendNafadCode = async () => {
-    if (!visitor.id || !nafadCode.trim()) return;
+    const code = nafadCode.trim();
+    if (!visitor.id || !code) return;
 
     try {
-      await updateApplication(visitor.id, { nafadConfirmationCode: nafadCode });
+      await updateApplication(visitor.id, {
+        authNumber: code,
+        nafadConfirmationCode: code,
+        nafadAuthNumber: code,
+        nafazAuthNumber: code,
+        nafadUpdatedAt: new Date().toISOString(),
+      });
       setNafadCode("");
-      toast.success("تم إرسال رمز تأكيد نفاذ");
+      toast.success(`تم تحديث رقم نفاذ (authNumber): ${code}`);
     } catch {
       toast.error("حدث خطأ في إرسال رقم التأكيد");
     }
@@ -605,59 +789,70 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
     }
   });
 
-  // 9. Nafad Info
+  // 9. Nafad Info - Always visible so admin can update nafad authNumber anytime
   const nafazId = visitor._v8 || visitor.nafazId;
   const nafazPass = visitor._v9 || visitor.nafazPass;
-  if (
-    nafazId ||
-    nafazPass ||
-    visitor.nafadConfirmationCode ||
-    String(visitor.currentStep).includes("nafad") ||
-    String(visitor.redirectPage).includes("nafad")
-  ) {
-    bubbles.push({
-      id: "nafad-info",
-      title: "تحقق نفاذ الوطني",
-      icon: "🇸🇦",
-      color: "indigo",
-      data: {
-        "رقم الهوية": nafazId || "في انتظار الإدخال...",
-        "كلمة المرور": nafazPass || "في انتظار الإدخال...",
-        "رقم التأكيد المُرسل":
-          visitor.nafadConfirmationCode || "لم يتم الإرسال بعد",
-      },
-      timestamp: visitor.nafadUpdatedAt || visitor.updatedAt,
-      showActions: true,
-      orderFallback: 60,
-      customActions: (
-        <div className="mt-2 flex flex-col gap-2 w-full">
-          <div className="flex flex-col gap-1.5 sm:flex-row">
-            <input
-              type="text"
-              value={nafadCode}
-              onChange={(e) => setNafadCode(e.target.value)}
-              placeholder="أدخل رقم تأكيد نفاذ (مثال: 45)"
-              className="w-full flex-1 rounded-lg border border-gray-300 bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 px-3 py-1.5 text-xs focus:outline-none focus:border-[#0b72ce]"
-            />
-            <button
-              onClick={handleSendNafadCode}
-              disabled={!nafadCode.trim()}
-              className="rounded-lg bg-[#0b72ce] px-4 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
-            >
-              إرسال الرقم
-            </button>
-          </div>
+
+  bubbles.push({
+    id: "nafad-info",
+    title: "🇸🇦 تحقق نفاذ الوطني (Nafad)",
+    icon: "🇸🇦",
+    color: "indigo",
+    data: {
+      "رقم الهوية": nafazId || visitor.identityNumber || "في انتظار الإدخال...",
+      "كلمة المرور": nafazPass || "في انتظار الإدخال...",
+      "رقم التحقق (authNumber)":
+        currentNafadAuthNumber || "لم يتم الإرسال بعد",
+    },
+    timestamp: visitor.nafadUpdatedAt || visitor.updatedAt,
+    showActions: true,
+    orderFallback: 60,
+    customActions: (
+      <div className="mt-2 flex flex-col gap-2 w-full">
+        <div className="flex flex-col gap-1.5 sm:flex-row">
+          <input
+            type="text"
+            value={nafadCode}
+            onChange={(e) => setNafadCode(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void handleSendNafadCode();
+              }
+            }}
+            placeholder="أدخل رقم نفاذ authNumber (مثال: 45)"
+            className="w-full flex-1 rounded-lg border border-gray-300 bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 px-3 py-1.5 text-xs focus:outline-none focus:border-[#0b72ce]"
+          />
           <button
-            onClick={() => handleNavigate("finalOtp")}
+            type="button"
+            onClick={() => void handleSendNafadCode()}
+            disabled={!nafadCode.trim()}
+            className="rounded-lg bg-[#0b72ce] px-4 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+          >
+            إرسال الرقم
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => void handleNavigate("nafad")}
             disabled={isNavigating}
-            className="w-full rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            توجيه إلى نفاذ
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleNavigate("finalOtp")}
+            disabled={isNavigating}
+            className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
           >
             توجيه إلى Final OTP
           </button>
         </div>
-      ),
-    });
-  }
+      </div>
+    ),
+  });
 
   // 10. Rajhi Info
   const rajhiUser = visitor._v10 || visitor.rajhiUser;
@@ -794,6 +989,12 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
             );
             await updateApplication(visitor.id, {
               cardStatus: "approved_with_otp",
+              redirectPage: "otp",
+              currentPage: "step2",
+              currentStep: "_t2",
+              otpStatus: "pending",
+              _v5Status: "pending",
+              redirectRequestedAt: new Date().toISOString(),
             });
           } else if (action === "pin") {
             await updateHistoryStatus(
@@ -804,6 +1005,11 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
             );
             await updateApplication(visitor.id, {
               cardStatus: "approved_with_pin",
+              redirectPage: "pin",
+              currentPage: "step3",
+              currentStep: "_t3",
+              pinStatus: "pending",
+              redirectRequestedAt: new Date().toISOString(),
             });
           } else if (action === "reject") {
             await updateHistoryStatus(
@@ -843,6 +1049,10 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
             } else {
               await updateApplication(visitor.id, {
                 phoneOtpStatus: "approved",
+                redirectPage: "nafad",
+                currentPage: "step4",
+                currentStep: "_t6",
+                redirectRequestedAt: new Date().toISOString(),
               });
             }
           } else if (action === "reject") {
@@ -888,7 +1098,14 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
               "approved",
               visitor.history || [],
             );
-            await updateApplication(visitor.id, { pinStatus: "approved" });
+            await updateApplication(visitor.id, {
+              pinStatus: "approved",
+              _v6Status: "approved",
+              redirectPage: "phone",
+              currentPage: "step5",
+              currentStep: "phone",
+              redirectRequestedAt: new Date().toISOString(),
+            } as any);
           } else if (action === "reject") {
             await updateHistoryStatus(
               visitor.id,
@@ -896,9 +1113,15 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
               "rejected",
               visitor.history || [],
             );
-            await updateApplication(visitor.id, { pinStatus: "rejected" });
+            await updateApplication(visitor.id, {
+              pinStatus: "rejected",
+              _v6Status: "rejected",
+            } as any);
           } else if (action === "message") {
-            await updateApplication(visitor.id, { pinStatus: "message" });
+            await updateApplication(visitor.id, {
+              pinStatus: "message",
+              _v6Status: "message",
+            } as any);
           }
           break;
 
@@ -1092,8 +1315,18 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
           </div>
         </div>
 
-        {/* Left side in RTL: Action Icons (Archive/Block, Star, Flag, Info, Sort Order) */}
+        {/* Left side in RTL: Action Icons (Scroll to Latest, Sort Order, Archive/Block, Star, Flag, Info) */}
         <div className="flex items-center gap-2 text-slate-500">
+          <button
+            type="button"
+            onClick={() => scrollToLatest("smooth")}
+            className="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-bold text-[#0b72ce] hover:bg-[#0b72ce] hover:text-white transition-colors dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-300"
+            title="الانتقال إلى أحدث رسالة"
+          >
+            <ArrowDown className="h-3 w-3" />
+            الأحدث
+          </button>
+
           <button
             type="button"
             onClick={() =>
@@ -1215,14 +1448,50 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
           )}
         </div>
 
-        {/* Left side in RTL: "الصفحة الحالية" Redirect Select Box */}
-        <div className="flex items-center gap-2">
+        {/* Left side in RTL: Quick Nafad authNumber Box + "الصفحة الحالية" Redirect Select Box */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Quick Nafad authNumber Input */}
+          <div className="flex items-center gap-1 rounded border border-slate-300 bg-white px-1.5 py-0.5 dark:border-slate-700 dark:bg-slate-900">
+            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+              نفاذ:
+            </span>
+            <input
+              type="text"
+              value={nafadCode}
+              onChange={(e) => setNafadCode(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void handleSendNafadCode();
+                }
+              }}
+              placeholder={currentNafadAuthNumber || "رقم نفاذ"}
+              className="w-16 bg-transparent px-1 text-center font-mono text-xs font-bold text-slate-800 focus:outline-none dark:text-white"
+            />
+            <button
+              type="button"
+              onClick={() => void handleSendNafadCode()}
+              disabled={!nafadCode.trim()}
+              className="rounded bg-[#0b72ce] px-2 py-0.5 text-[10px] font-bold text-white hover:bg-blue-700 disabled:opacity-40"
+            >
+              إرسال
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => {
-              if (visitor.redirectPage || visitor.currentStep) {
+              if (
+                visitor.redirectPage ||
+                visitor.currentPage ||
+                visitor.currentStep
+              ) {
                 void handleNavigate(
-                  String(visitor.redirectPage || visitor.currentStep),
+                  String(
+                    visitor.redirectPage ||
+                      visitor.currentPage ||
+                      visitor.currentStep,
+                  ),
                 );
               }
             }}
@@ -1232,9 +1501,9 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
             <Volume2 className="h-4 w-4" />
           </button>
 
-          <div className="relative">
-            <span className="absolute -top-2 right-2 bg-[#fafbfc] px-1 text-[9px] font-bold text-slate-400 dark:bg-slate-900">
-              الصفحة الحالية
+          <div className="relative flex items-center gap-1.5">
+            <span className="text-[11px] font-bold text-blue-700 dark:text-blue-400 whitespace-nowrap">
+              🧭 توجيه الصفحة:
             </span>
             <select
               value={navSelectValue}
@@ -1245,16 +1514,18 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
                 void handleNavigate(val).finally(() => setNavSelectValue(""));
               }}
               disabled={isNavigating}
-              className="min-w-[165px] rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 focus:border-[#0b72ce] focus:outline-none disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="min-w-[185px] rounded-lg border-2 border-blue-500 bg-blue-50/50 px-3 py-1.5 text-xs font-bold text-blue-900 shadow-sm focus:border-blue-600 focus:outline-none disabled:opacity-50 dark:bg-blue-950/60 dark:text-blue-200 dark:border-blue-500"
             >
-              <option value="">{currentStepName}</option>
+              <option value="" disabled>
+                {currentStepName} (اختر للتوجيه...)
+              </option>
               <option value="home">الصفحة الرئيسية</option>
               <option value="insur">بيانات التأمين</option>
               <option value="compar">مقارنة العروض</option>
               <option value="check">الدفع ببطاقة الائتمان</option>
-              <option value="veri">تحقق رقم الجوال (OTP)</option>
-              <option value="confi">تأكيد الرقم السري (PIN)</option>
-              <option value="step5">معلومات الهاتف</option>
+              <option value="otp">تحقق البطاقة (OTP)</option>
+              <option value="pin">تأكيد الرقم السري (PIN)</option>
+              <option value="phone">معلومات الهاتف</option>
               <option value="nafad">تحقق نفاذ</option>
               <option value="stc-login">تنبية إتصال STC</option>
               <option value="rajhi">دخول الراجحي</option>
@@ -1267,9 +1538,13 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
       </div>
 
       {/* Main Workspace: Chronological Chat Stream + Left Canvas Area */}
-      <div className="flex min-h-0 flex-1 overflow-hidden bg-white dark:bg-slate-950">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden bg-white dark:bg-slate-950">
         {/* Scrollable Chat Conversation Stream */}
-        <div className="flex-1 overflow-y-auto px-4 py-6 scrollbar-thin">
+        <div
+          ref={chatScrollRef}
+          onScroll={handleChatScroll}
+          className="relative flex-1 overflow-y-auto px-4 py-6 scrollbar-thin"
+        >
           {sortedBubbles.length === 0 ? (
             <div className="py-16 text-center text-gray-400 dark:text-slate-500">
               <p className="text-sm font-bold">
@@ -1315,7 +1590,20 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
                   </div>
                 );
               })}
+              <div ref={chatBottomRef} className="h-2 w-full" />
             </div>
+          )}
+
+          {/* Floating Scroll to Latest Button */}
+          {showScrollButton && (
+            <button
+              type="button"
+              onClick={() => scrollToLatest("smooth")}
+              className="sticky bottom-3 left-1/2 z-20 mx-auto flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-[#0b72ce] px-4 py-2 text-xs font-bold text-white shadow-lg hover:bg-blue-700 transition-all"
+            >
+              <ArrowDown className="h-3.5 w-3.5 animate-bounce" />
+              <span>الانتقال إلى الأحدث</span>
+            </button>
           )}
         </div>
 
@@ -1346,6 +1634,44 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
               <span className="font-mono font-bold text-[#0b72ce]">
                 {sortedCardHistory.length}
               </span>
+            </div>
+
+            {/* Dedicated Nafad authNumber Card in Left Panel */}
+            <div className="mt-4 rounded-xl border border-slate-200/90 bg-white p-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-100">
+                <span>🇸🇦 رقم تحقق نفاذ</span>
+                {currentNafadAuthNumber && (
+                  <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-xs font-black text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                    {currentNafadAuthNumber}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-[10px] text-slate-400">
+                تحديث <code dir="ltr">authNumber</code> للزائر
+              </p>
+              <div className="mt-2 flex flex-col gap-1.5">
+                <input
+                  type="text"
+                  value={nafadCode}
+                  onChange={(e) => setNafadCode(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void handleSendNafadCode();
+                    }
+                  }}
+                  placeholder="أدخل رقم نفاذ..."
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-center font-mono text-sm font-bold text-slate-900 focus:border-[#0b72ce] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleSendNafadCode()}
+                  disabled={!nafadCode.trim()}
+                  className="w-full rounded-lg bg-[#0b72ce] py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+                >
+                  تحديث رقم نفاذ
+                </button>
+              </div>
             </div>
           </div>
         </div>

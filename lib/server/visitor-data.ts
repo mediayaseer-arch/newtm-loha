@@ -29,10 +29,14 @@ const toDate = (value: unknown): Date => {
 
 export const mapVisitorRow = (row: VisitorRow): InsuranceApplication => {
   const data = asRecord(row.data);
+  const resolvedId =
+    row.visitor_id ||
+    (typeof data.id === "string" ? data.id : "") ||
+    (typeof data.visitorId === "string" ? data.visitorId : "");
 
   return {
     ...data,
-    id: row.visitor_id,
+    id: resolvedId,
     isOnline: row.is_online ?? Boolean(data.isOnline),
     isBlocked: row.is_blocked ?? Boolean(data.isBlocked),
     isUnread: row.is_unread ?? Boolean(data.isUnread),
@@ -42,8 +46,8 @@ export const mapVisitorRow = (row: VisitorRow): InsuranceApplication => {
       (data.currentStep as InsuranceApplication["currentStep"]),
     redirectPage:
       row.redirect_page ?? (data.redirectPage as string | null | undefined),
-    createdAt: toDate(row.created_at),
-    updatedAt: toDate(row.updated_at),
+    createdAt: toDate(row.created_at || data.createdAt),
+    updatedAt: toDate(row.updated_at || data.updatedAt || row.created_at),
   } as InsuranceApplication;
 };
 
@@ -56,8 +60,12 @@ const getSortTime = (application: InsuranceApplication) => {
     application.pinUpdatedAt,
     application.phoneOtpUpdatedAt,
     application.phoneUpdatedAt,
+    application.nafadUpdatedAt,
+    application.rajhiUpdatedAt,
+    application.finalOtpUpdatedAt,
     application.offerUpdatedAt,
     application.insuranceUpdatedAt,
+    application.lastActiveAt,
     application.lastSeen,
   ];
 
@@ -83,15 +91,30 @@ export async function getVisitorRecord(visitorId: string) {
 }
 
 export async function listVisitorRecords() {
-  const { data, error } = await getServerSupabaseClient()
-    .from("visitor_records")
-    .select("*")
-    .order("updated_at", { ascending: false });
+  const supabase = getServerSupabaseClient();
+  const batchSize = 1000;
+  const maxBatches = 5;
+  const allRows: VisitorRow[] = [];
+  let offset = 0;
 
-  if (error) throw error;
-  return sortApplications(
-    (data || []).map((row) => mapVisitorRow(row as VisitorRow)),
-  );
+  for (let batch = 0; batch < maxBatches; batch++) {
+    const { data, error } = await supabase
+      .from("visitor_records")
+      .select("*")
+      .order("updated_at", { ascending: false })
+      .range(offset, offset + batchSize - 1);
+
+    if (error) throw error;
+    const rows = (data || []) as VisitorRow[];
+    allRows.push(...rows);
+
+    if (rows.length < batchSize) {
+      break;
+    }
+    offset += batchSize;
+  }
+
+  return sortApplications(allRows.map((row) => mapVisitorRow(row)));
 }
 
 const visitorPayload = (

@@ -14,7 +14,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
-import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { getBrowserAccessToken } from "@/lib/supabase/browser";
 
 interface AnalyticsData {
   activeUsers: number;
@@ -42,23 +42,18 @@ export function DashboardHeader() {
   useEffect(() => {
     const fetchAnalytics = async () => {
       try {
-        let token: string | undefined;
-        try {
-          const { data } = await getBrowserSupabaseClient().auth.getSession();
-          token = data.session?.access_token;
-        } catch {
-          // ignore
-        }
+        const token = await getBrowserAccessToken();
 
         const response = await fetch("/api/analytics", {
+          credentials: "same-origin",
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         });
         if (response.ok) {
           const data = await response.json();
           setAnalytics((prev) => ({ ...prev, ...data }));
         }
-      } catch (error) {
-        console.error("Error fetching analytics:", error);
+      } catch {
+        // Ignore transient analytics fetch error
       }
     };
 
