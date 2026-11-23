@@ -16,7 +16,13 @@ import { ChatInbox } from "@/components/chat-inbox";
 import { SettingsPanel } from "@/components/settings-panel";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
-import Link from "next/link";
+import { LoginScreen, SpaceDataBrandMark } from "@/components/login-screen";
+import {
+  AlertTriangle,
+  FileSpreadsheet,
+  FileText,
+  MessageSquare,
+} from "lucide-react";
 import {
   getNormalizedCardEntries,
   getNormalizedCardState,
@@ -100,10 +106,6 @@ const showCardNotification = (visitors: InsuranceApplication[]) => {
 
 export default function Dashboard() {
   const { isLoaded, isSignedIn, signInWithPassword } = useAuth();
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
-  const [loginError, setLoginError] = useState("");
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [applications, setApplications] = useState<InsuranceApplication[]>([]);
   const [selectedVisitor, setSelectedVisitor] =
     useState<InsuranceApplication | null>(null);
@@ -483,122 +485,35 @@ export default function Dashboard() {
 
   if (!isLoaded) {
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-slate-50 via-gray-50 to-indigo-50/40 dark:from-slate-950 dark:via-gray-950 dark:to-slate-900">
+      <div className="min-h-dvh flex items-center justify-center bg-[#f7f8fa] dark:bg-slate-950">
         <div className="text-center">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center mx-auto shadow-lg shadow-blue-200/50">
-            <div className="animate-spin rounded-full h-6 w-6 border-2 border-white/30 border-t-white"></div>
+          <div className="mx-auto flex h-12 w-12 items-center justify-center">
+            <SpaceDataBrandMark className="h-11 w-11" />
           </div>
-          <p className="mt-4 text-gray-500 dark:text-slate-400 font-medium text-sm">
-            جاري التحميل...
-          </p>
+          <div className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#0b72ce]/30 border-t-[#0b72ce]" />
+            <span>جاري التحقق من الجلسة...</span>
+          </div>
         </div>
       </div>
     );
   }
 
   if (!isSignedIn) {
-    const handleInlineLogin = async (e: React.FormEvent<HTMLFormElement>) => {
-      e.preventDefault();
-      setLoginError("");
-      setIsLoggingIn(true);
-      try {
-        const result = await signInWithPassword(loginEmail, loginPassword);
-        if (result.error) {
-          setLoginError(result.error);
-        }
-      } catch (err) {
-        setLoginError(
-          err instanceof Error
-            ? err.message
-            : "حدث خطأ غير متوقع أثناء تسجيل الدخول.",
-        );
-      } finally {
-        setIsLoggingIn(false);
-      }
-    };
-
-    return (
-      <div
-        className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-slate-50 via-gray-50 to-indigo-50/40 p-6 dark:from-slate-950 dark:via-gray-950 dark:to-slate-900"
-        dir="rtl"
-      >
-        <form
-          onSubmit={handleInlineLogin}
-          className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-xl dark:border-slate-800 dark:bg-slate-900"
-        >
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-2xl dark:bg-blue-950/50">
-            🔐
-          </div>
-          <h1 className="mt-5 text-center text-2xl font-extrabold text-slate-900 dark:text-white">
-            تسجيل الدخول
-          </h1>
-          <p className="mt-2 text-center text-sm text-slate-500 dark:text-slate-400">
-            الدخول إلى لوحة إدارة BCare
-          </p>
-
-          <label className="mt-7 block text-sm font-bold text-slate-700 dark:text-slate-200">
-            البريد الإلكتروني
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              value={loginEmail}
-              onChange={(event) => setLoginEmail(event.target.value)}
-              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-left outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-              dir="ltr"
-            />
-          </label>
-          <label className="mt-4 block text-sm font-bold text-slate-700 dark:text-slate-200">
-            كلمة المرور
-            <input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={loginPassword}
-              onChange={(event) => setLoginPassword(event.target.value)}
-              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-left outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-              dir="ltr"
-            />
-          </label>
-
-          {loginError && (
-            <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:bg-red-950/30 dark:text-red-300">
-              {loginError}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={isLoggingIn}
-            className="mt-6 w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isLoggingIn ? "جارٍ تسجيل الدخول..." : "تسجيل الدخول"}
-          </button>
-
-          <p className="mt-5 text-center text-sm text-slate-500 dark:text-slate-400">
-            لا تملك حسابًا؟{" "}
-            <Link
-              href="/sign-up"
-              className="font-bold text-blue-600 hover:text-blue-700"
-            >
-              إنشاء حساب
-            </Link>
-          </p>
-        </form>
-      </div>
-    );
+    return <LoginScreen onSubmit={signInWithPassword} />;
   }
 
   if (loading) {
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-slate-50 via-gray-50 to-indigo-50/40 dark:from-slate-950 dark:via-gray-950 dark:to-slate-900">
+      <div className="min-h-dvh flex items-center justify-center bg-[#f7f8fa] dark:bg-slate-950">
         <div className="text-center">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center mx-auto shadow-lg shadow-blue-200/50">
-            <div className="animate-spin rounded-full h-6 w-6 border-2 border-white/30 border-t-white"></div>
+          <div className="mx-auto flex h-12 w-12 items-center justify-center">
+            <SpaceDataBrandMark className="h-11 w-11" />
           </div>
-          <p className="mt-4 text-gray-500 dark:text-slate-400 font-medium text-sm">
-            جاري تحميل المحادثات...
-          </p>
+          <div className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#0b72ce]/30 border-t-[#0b72ce]" />
+            <span>جاري تحميل المحادثات والبيانات...</span>
+          </div>
         </div>
       </div>
     );
@@ -607,12 +522,12 @@ export default function Dashboard() {
   if (databaseError) {
     return (
       <div
-        className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-slate-50 via-gray-50 to-indigo-50/40 p-6 dark:from-slate-950 dark:via-gray-950 dark:to-slate-900"
+        className="min-h-dvh flex items-center justify-center bg-[#f7f8fa] p-6 dark:bg-slate-950"
         dir="rtl"
       >
-        <div className="w-full max-w-xl rounded-3xl border border-amber-200 bg-white p-8 text-center shadow-xl shadow-amber-100/50 dark:border-amber-900/50 dark:bg-slate-900 dark:shadow-none">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-2xl dark:bg-amber-950/50">
-            ⚙️
+        <div className="w-full max-w-xl rounded-2xl border border-amber-200 bg-white p-8 text-center shadow-sm dark:border-amber-900/50 dark:bg-slate-900">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
+            <AlertTriangle className="h-6 w-6" />
           </div>
           <h1 className="mt-5 text-xl font-extrabold text-slate-900 dark:text-white">
             يلزم إعداد اتصال قاعدة البيانات
@@ -620,7 +535,7 @@ export default function Dashboard() {
           <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-300">
             {databaseError}
           </p>
-          <p className="mt-5 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600 dark:bg-slate-950 dark:text-slate-300">
+          <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
             إذا كان الحساب صحيحًا، تأكد من تعيين{" "}
             <code dir="ltr">app_metadata.role = admin</code> في Supabase Auth أو
             إضافته إلى قائمة المشرفين.
@@ -647,85 +562,94 @@ export default function Dashboard() {
     >
       <DashboardHeader />
 
-      {/* Second Bar: "صندوق الوارد" matching Nexa Flow screenshot */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e4e7ec] bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950">
-        {/* Right side in RTL: "صندوق الوارد" + Counters + View Tabs */}
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setActiveView("overview")}
-            className="text-[15px] font-black text-slate-800 hover:text-[#0b72ce] dark:text-white"
-          >
-            صندوق الوارد
-          </button>
-
-          <div
-            className="flex items-center gap-1.5 font-mono text-xs font-bold"
-            dir="ltr"
-          >
-            <span className="text-emerald-600">{onlineCount}</span>
-            <span className="text-slate-300">/</span>
-            <span className="text-amber-500">{waitingCount}</span>
-            <span className="text-slate-300">/</span>
-            <span className="text-red-500">{blockedCount}</span>
-            <span className="text-slate-300">/</span>
-            <span className="text-slate-600 dark:text-slate-300">
-              {applications.length}
-            </span>
+      {/* Workspace Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 md:px-5 dark:border-slate-800 dark:bg-slate-950">
+        {/* Right side in RTL: View Tabs + Session Status Summary */}
+        <div className="flex flex-wrap items-center gap-3 overflow-x-auto">
+          <div className="flex items-center">
+            <DashboardNav activeView={activeView} onChange={setActiveView} />
           </div>
 
-          <span className="hidden text-slate-200 sm:inline dark:text-slate-800">
+          <span className="hidden text-slate-200 lg:inline dark:text-slate-800">
             |
           </span>
 
-          <div className="hidden sm:flex items-center gap-1">
-            <DashboardNav activeView={activeView} onChange={setActiveView} />
+          <div className="hidden lg:flex items-center gap-3 text-xs">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-slate-500 dark:text-slate-400">
+              <span>متصل</span>
+              <span className="font-mono font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                {onlineCount}
+              </span>
+            </span>
+            <span className="text-slate-200 dark:text-slate-800">·</span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-slate-500 dark:text-slate-400">
+              <span>بانتظار</span>
+              <span className="font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400">
+                {waitingCount}
+              </span>
+            </span>
+            <span className="text-slate-200 dark:text-slate-800">·</span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-slate-500 dark:text-slate-400">
+              <span>محظور</span>
+              <span className="font-mono font-bold tabular-nums text-red-600 dark:text-red-400">
+                {blockedCount}
+              </span>
+            </span>
+            <span className="text-slate-200 dark:text-slate-800">·</span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-slate-500 dark:text-slate-400">
+              <span>البطاقات</span>
+              <span className="font-mono font-bold tabular-nums text-[#0b72ce] dark:text-blue-400">
+                {cardCount}
+              </span>
+            </span>
+            <span className="text-slate-200 dark:text-slate-800">·</span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-slate-500 dark:text-slate-400">
+              <span>الكل</span>
+              <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
+                {applications.length}
+              </span>
+            </span>
           </div>
         </div>
 
-        {/* Left side in RTL: Export PDF/Excel + Total Counters + Chat Badge */}
-        <div className="flex items-center gap-2.5">
+        {/* Left side in RTL: Export Actions & Quick Chat Toggle */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => void handleGenerateAllCardsPdf()}
             disabled={isGeneratingAllCardsPdf || isGeneratingAllCardsExcel}
-            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-700 hover:border-[#0b72ce] hover:text-[#0b72ce] disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 transition-colors hover:border-[#0b72ce] hover:text-[#0b72ce] disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500 dark:hover:text-blue-400 whitespace-nowrap"
           >
-            📄 {isGeneratingAllCardsPdf ? "..." : "PDF البطاقات"}
+            <FileText className="h-3.5 w-3.5 text-[#0b72ce]" />
+            <span>{isGeneratingAllCardsPdf ? "جاري التصدير..." : "PDF البطاقات"}</span>
           </button>
+
           <button
             type="button"
             onClick={() => void handleGenerateAllCardsExcel()}
             disabled={isGeneratingAllCardsExcel || isGeneratingAllCardsPdf}
-            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-700 hover:border-emerald-600 hover:text-emerald-600 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 transition-colors hover:border-emerald-600 hover:text-emerald-600 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-500 dark:hover:text-emerald-400 whitespace-nowrap"
           >
-            📊 {isGeneratingAllCardsExcel ? "..." : "Excel"}
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+            <span>{isGeneratingAllCardsExcel ? "جاري التصدير..." : "Excel"}</span>
           </button>
-
-          <div
-            className="flex items-center gap-1.5 font-mono text-xs font-bold"
-            dir="ltr"
-          >
-            <span className="text-emerald-600">0</span>
-            <span className="text-slate-300">/</span>
-            <span className="text-amber-500">{cardCount}</span>
-            <span className="text-slate-300">/</span>
-            <span className="text-slate-600 dark:text-slate-300">
-              {applications.length}
-            </span>
-          </div>
 
           <button
             type="button"
             onClick={() =>
               setActiveView(activeView === "chat" ? "overview" : "chat")
             }
-            className="relative flex h-7 w-7 items-center justify-center rounded border border-slate-200 text-slate-600 hover:border-[#0b72ce] hover:text-[#0b72ce] dark:border-slate-700 dark:text-slate-300"
+            className={`relative inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition-colors whitespace-nowrap ${
+              activeView === "chat"
+                ? "border-[#0b72ce] bg-blue-50 text-[#0b72ce] dark:border-blue-500 dark:bg-blue-950/60 dark:text-blue-400"
+                : "border-slate-200 bg-white text-slate-700 hover:border-[#0b72ce] hover:text-[#0b72ce] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+            }`}
             title="المحادثات الفورية"
           >
-            💬
+            <MessageSquare className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">المحادثات</span>
             {waitingCount > 0 && (
-              <span className="absolute -top-1.5 -left-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#0b72ce] px-1 font-mono text-[9px] font-bold text-white">
+              <span className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-[#0b72ce] px-1 font-mono text-[10px] font-bold tabular-nums text-white">
                 {waitingCount}
               </span>
             )}

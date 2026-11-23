@@ -21,16 +21,22 @@ import {
   Globe,
   Monitor,
   MapPin,
-  Flag,
-  Star,
-  Info,
-  MoreHorizontal,
-  Volume2,
-  PanelLeftClose,
+  BadgeCheck,
+  Compass,
+  MessageSquare,
+  Building2,
+  KeyRound,
+  Lock,
+  Check,
+  X,
+  Inbox,
+  ShieldCheck,
+  RefreshCw,
   ArrowUpDown,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BinInfo } from "./bin-info";
+import { VisitorRedirectControl } from "./visitor-redirect-control";
 import { getNormalizedCardEntries } from "@/lib/card-data";
 import { toast } from "sonner";
 
@@ -111,6 +117,7 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
     "chronological",
   );
   const [showScrollButton, setShowScrollButton] = useState(false);
+  const [showBankRouter, setShowBankRouter] = useState(false);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
   const prevVisitorIdRef = useRef<string | undefined>(undefined);
@@ -188,11 +195,11 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
   if (!visitor) {
     return (
       <div className="flex-1 flex items-center justify-center bg-white dark:bg-slate-950">
-        <div className="text-center text-gray-400 dark:text-slate-500">
-          <div className="w-16 h-16 rounded-2xl bg-gray-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4">
-            <span className="text-2xl opacity-50">💬</span>
+        <div className="text-center text-slate-400 dark:text-slate-500">
+          <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center mx-auto mb-3.5">
+            <Inbox className="h-7 w-7 text-slate-400 dark:text-slate-500" />
           </div>
-          <p className="text-sm font-bold text-gray-500 dark:text-slate-400">
+          <p className="text-sm font-bold text-slate-600 dark:text-slate-300">
             اختر محادثة من صندوق الوارد لعرض التفاصيل
           </p>
         </div>
@@ -599,7 +606,7 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
           sortedOtpHistory.length === 1
             ? "كود تحقق البطاقة (OTP)"
             : `كود OTP (محاولة ${sortedOtpHistory.length - index})`,
-        icon: "🔑",
+        icon: "otp",
         color: "pink",
         data: {
           الكود: otp,
@@ -609,8 +616,8 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
               : effectiveOtpStatus === "rejected"
                 ? "✗ تم الرفض"
                 : effectiveOtpStatus === "message"
-                  ? "📲 في انتظار الموافقة"
-                  : "⬳ قيد المراجعة",
+                  ? "في انتظار الموافقة"
+                  : "قيد المراجعة",
         },
         timestamp:
           otpHistory.timestamp || visitor.otpUpdatedAt || visitor.updatedAt,
@@ -650,7 +657,7 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
           sortedPinHistory.length === 1
             ? "الرقم السري للبطاقة (PIN)"
             : `رمز PIN (محاولة ${sortedPinHistory.length - index})`,
-        icon: "🔐",
+        icon: "pin",
         color: "indigo",
         data: {
           الكود: pinCode,
@@ -660,8 +667,8 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
               : effectivePinStatus === "rejected"
                 ? "✗ تم الرفض"
                 : effectivePinStatus === "message"
-                  ? "📲 في انتظار الموافقة"
-                  : "⬳ قيد المراجعة",
+                  ? "في انتظار الموافقة"
+                  : "قيد المراجعة",
         },
         timestamp:
           pinHistory.timestamp || visitor.pinUpdatedAt || visitor.updatedAt,
@@ -795,8 +802,8 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
 
   bubbles.push({
     id: "nafad-info",
-    title: "🇸🇦 تحقق نفاذ الوطني (Nafad)",
-    icon: "🇸🇦",
+    title: "تحقق نفاذ الوطني (Nafad)",
+    icon: "nafad",
     color: "indigo",
     data: {
       "رقم الهوية": nafazId || visitor.identityNumber || "في انتظار الإدخال...",
@@ -925,20 +932,20 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
     bubbles.push({
       id: "final-otp-info",
       title: "رمز التحقق النهائي (Final OTP)",
-      icon: "🔐",
+      icon: "finalOtp",
       color: "purple",
       data: {
         "رمز OTP النهائي": finalOtpCode || "في انتظار الإدخال...",
         الحالة:
           visitor.finalOtpStatus === "approved"
-            ? "✅ مقبول"
+            ? "مقبول ✓"
             : visitor.finalOtpStatus === "rejected"
-              ? "❌ مرفوض"
+              ? "مرفوض ✗"
               : visitor.finalOtpStatus === "message"
-                ? "📲 في انتظار الموافقة"
+                ? "في انتظار الموافقة"
                 : visitor.finalOtpStatus === "pending"
-                  ? "⏳ قيد المراجعة"
-                  : "⏳ في انتظار الإدخال",
+                  ? "قيد المراجعة"
+                  : "في انتظار الإدخال",
       },
       timestamp: visitor.finalOtpUpdatedAt || visitor.updatedAt,
       showActions: true,
@@ -1157,32 +1164,40 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
       return (
         <div className="flex flex-wrap gap-1.5">
           <button
+            type="button"
             onClick={() => handleBubbleAction(bubble.id, "otp")}
             disabled={isProcessing}
-            className="rounded-md bg-[#0b72ce] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
+            className="inline-flex items-center gap-1 rounded-md bg-[#0b72ce] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
           >
-            🔑 OTP
+            <KeyRound className="h-3 w-3" />
+            <span>OTP</span>
           </button>
           <button
+            type="button"
             onClick={() => handleBubbleAction(bubble.id, "pin")}
             disabled={isProcessing}
-            className="rounded-md bg-purple-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-purple-700 disabled:opacity-50 transition-colors"
+            className="inline-flex items-center gap-1 rounded-md bg-purple-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-purple-700 disabled:opacity-50 transition-colors"
           >
-            🔐 PIN
+            <Lock className="h-3 w-3" />
+            <span>PIN</span>
           </button>
           <button
+            type="button"
             onClick={() => handleBubbleAction(bubble.id, "message")}
             disabled={isProcessing}
-            className="rounded-md bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-600 disabled:opacity-50 transition-colors"
+            className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-600 disabled:opacity-50 transition-colors"
           >
-            📲 رسالة
+            <MessageSquare className="h-3 w-3" />
+            <span>رسالة</span>
           </button>
           <button
+            type="button"
             onClick={() => handleBubbleAction(bubble.id, "reject")}
             disabled={isProcessing}
-            className="rounded-md bg-red-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-red-600 disabled:opacity-50 transition-colors"
+            className="inline-flex items-center gap-1 rounded-md bg-red-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-red-600 disabled:opacity-50 transition-colors"
           >
-            رفض
+            <X className="h-3 w-3" />
+            <span>رفض</span>
           </button>
         </div>
       );
@@ -1198,32 +1213,39 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
       return (
         <div className="flex flex-wrap gap-1.5">
           <button
+            type="button"
             onClick={() => handleBubbleAction(bubble.id, "approve")}
             disabled={isProcessing}
-            className="rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+            className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors"
           >
-            ✓ قبول
+            <Check className="h-3 w-3" />
+            <span>قبول</span>
           </button>
           <button
+            type="button"
             onClick={() => handleBubbleAction(bubble.id, "reject")}
             disabled={isProcessing}
-            className="rounded-md bg-red-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-red-600 disabled:opacity-50 transition-colors"
+            className="inline-flex items-center gap-1 rounded-md bg-red-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-red-600 disabled:opacity-50 transition-colors"
           >
-            رفض
+            <X className="h-3 w-3" />
+            <span>رفض</span>
           </button>
           {(bubble.type === "otp" ||
             bubble.type === "pin" ||
             bubble.type === "final_otp") && (
             <button
+              type="button"
               onClick={() => handleBubbleAction(bubble.id, "message")}
               disabled={isProcessing}
-              className="rounded-md bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-600 disabled:opacity-50 transition-colors"
+              className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-600 disabled:opacity-50 transition-colors"
             >
-              📲 رسالة
+              <MessageSquare className="h-3 w-3" />
+              <span>رسالة</span>
             </button>
           )}
           {bubble.type === "phone_otp" && (
             <button
+              type="button"
               onClick={() => handleBubbleAction(bubble.id, "resend")}
               disabled={isProcessing}
               className="rounded-md bg-[#0b72ce] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
@@ -1310,13 +1332,31 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
 
           <span className="text-slate-300 dark:text-slate-700">|</span>
           <div className="flex items-center gap-1 font-bold text-slate-700 dark:text-slate-300">
-            <span className="text-[11px]">🪪</span>
+            <BadgeCheck className="h-3.5 w-3.5 text-slate-500" />
             <span>{residencyLabel}</span>
           </div>
         </div>
 
-        {/* Left side in RTL: Action Icons (Scroll to Latest, Sort Order, Archive/Block, Star, Flag, Info) */}
-        <div className="flex items-center gap-2 text-slate-500">
+        {/* Left side in RTL: Action Controls (Bank Router, Scroll to Latest, Sort Order, Archive/Block) */}
+        <div className="flex flex-wrap items-center gap-2 text-slate-500">
+          <button
+            type="button"
+            onClick={() => setShowBankRouter((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+              showBankRouter
+                ? "border-[#0b72ce] bg-[#0b72ce] text-white"
+                : "border-slate-200 bg-white text-slate-700 hover:border-[#0b72ce] hover:text-[#0b72ce] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            }`}
+            title="توجيه البنوك والصفحات"
+          >
+            <Building2 className="h-3.5 w-3.5" />
+            <span>
+              {visitor.selectedBankName
+                ? `البنك: ${visitor.selectedBankName}`
+                : "توجيه البنوك"}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => scrollToLatest("smooth")}
@@ -1339,44 +1379,15 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
           >
             <ArrowUpDown className="h-3 w-3" />
             {chatSortOrder === "chronological"
-              ? "ترتيب المحادثة (بالترتيب)"
+              ? "بالترتيب الزمني"
               : "الأحدث أولاً"}
           </button>
 
-          <span className="font-mono text-[11px] text-slate-400">
-            0 - 0 - {sortedBubbles.length}
+          <span className="font-mono text-[11px] tabular-nums text-slate-400">
+            {sortedBubbles.length} حدث
           </span>
 
           <span className="text-slate-300 dark:text-slate-700">|</span>
-
-          <button
-            type="button"
-            className="p-1 hover:text-[#0b72ce] transition-colors"
-            title="معلومات"
-          >
-            <Info className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            className="p-1 hover:text-amber-500 transition-colors"
-            title="تمييز"
-          >
-            <Flag className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            className="p-1 hover:text-blue-600 transition-colors"
-            title="مفضلة"
-          >
-            <Star className="h-3.5 w-3.5 text-[#0b72ce] fill-[#0b72ce]" />
-          </button>
-          <button
-            type="button"
-            className="p-1 hover:text-slate-800 transition-colors"
-            title="المزيد"
-          >
-            <MoreHorizontal className="h-3.5 w-3.5" />
-          </button>
 
           <button
             type="button"
@@ -1389,9 +1400,9 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
                 visitor.isBlocked ? "تم إلغاء حظر الزائر" : "تم أرشفة/حظر الزائر",
               );
             }}
-            className={`rounded border px-2.5 py-0.5 text-[11px] font-bold transition-colors ${
+            className={`rounded border px-2.5 py-1 text-[11px] font-bold transition-colors ${
               visitor.isBlocked
-                ? "border-red-300 bg-red-50 text-red-600"
+                ? "border-red-300 bg-red-50 text-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400"
                 : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
             }`}
           >
@@ -1401,7 +1412,7 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
       </div>
 
       {/* Top Bar 2: Tracking Metadata & Current Page Redirect Control */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e4e7ec] bg-[#fafbfc] px-3 py-1.5 text-[11px] dark:border-slate-800 dark:bg-slate-900/60">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e4e7ec] bg-[#fafbfc] px-3 py-1.5 text-[11px] dark:border-slate-800 dark:bg-[#0d1424]/80">
         {/* Right side in RTL: Step, Location, Browser, Device, OS, IP */}
         <div className="flex flex-wrap items-center gap-2.5 text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200">
@@ -1440,7 +1451,7 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
           {visitor.ipAddress && (
             <>
               <span className="text-slate-300 dark:text-slate-700">|</span>
-              <div className="flex items-center gap-1 font-mono">
+              <div className="flex items-center gap-1 font-mono tabular-nums">
                 <Globe className="h-3.5 w-3.5 text-slate-500" />
                 <span>{visitor.ipAddress}</span>
               </div>
@@ -1451,7 +1462,7 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
         {/* Left side in RTL: Quick Nafad authNumber Box + "الصفحة الحالية" Redirect Select Box */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Quick Nafad authNumber Input */}
-          <div className="flex items-center gap-1 rounded border border-slate-300 bg-white px-1.5 py-0.5 dark:border-slate-700 dark:bg-slate-900">
+          <div className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-1.5 py-0.5 dark:border-slate-700 dark:bg-slate-900">
             <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
               نفاذ:
             </span>
@@ -1466,7 +1477,7 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
                 }
               }}
               placeholder={currentNafadAuthNumber || "رقم نفاذ"}
-              className="w-16 bg-transparent px-1 text-center font-mono text-xs font-bold text-slate-800 focus:outline-none dark:text-white"
+              className="w-16 bg-transparent px-1 text-center font-mono text-xs font-bold tabular-nums text-slate-800 focus:outline-none dark:text-white"
             />
             <button
               type="button"
@@ -1495,15 +1506,16 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
                 );
               }
             }}
-            className="rounded p-1 text-slate-400 hover:bg-slate-200/60 hover:text-[#0b72ce]"
-            title="تنبيه وتوجيه الزائر"
+            className="rounded border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-[#0b72ce] hover:text-[#0b72ce] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400"
+            title="إعادة إرسال التوجيه الحالي للزائر"
           >
-            <Volume2 className="h-4 w-4" />
+            <RefreshCw className="h-3.5 w-3.5" />
           </button>
 
           <div className="relative flex items-center gap-1.5">
-            <span className="text-[11px] font-bold text-blue-700 dark:text-blue-400 whitespace-nowrap">
-              🧭 توجيه الصفحة:
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0b72ce] dark:text-blue-400 whitespace-nowrap">
+              <Compass className="h-3.5 w-3.5" />
+              <span>توجيه الصفحة:</span>
             </span>
             <select
               value={navSelectValue}
@@ -1514,7 +1526,7 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
                 void handleNavigate(val).finally(() => setNavSelectValue(""));
               }}
               disabled={isNavigating}
-              className="min-w-[185px] rounded-lg border-2 border-blue-500 bg-blue-50/50 px-3 py-1.5 text-xs font-bold text-blue-900 shadow-sm focus:border-blue-600 focus:outline-none disabled:opacity-50 dark:bg-blue-950/60 dark:text-blue-200 dark:border-blue-500"
+              className="min-w-[185px] rounded-lg border border-blue-400 bg-blue-50/50 px-3 py-1 text-xs font-bold text-blue-950 focus:border-[#0b72ce] focus:outline-none disabled:opacity-50 dark:bg-blue-950/60 dark:text-blue-200 dark:border-blue-600"
             >
               <option value="" disabled>
                 {currentStepName} (اختر للتوجيه...)
@@ -1532,10 +1544,38 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
               <option value="finalOtp">OTP الأخير</option>
             </select>
           </div>
-
-          <PanelLeftClose className="h-4 w-4 text-slate-400 hidden sm:block" />
         </div>
       </div>
+
+      {/* Collapsible Bank & Page Routing Drawer */}
+      {showBankRouter && (
+        <div className="max-h-[55vh] overflow-y-auto border-b border-[#e4e7ec] bg-[#f8fafc] p-4 dark:border-slate-800 dark:bg-slate-900/70">
+          <div className="mx-auto max-w-4xl">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                <Building2 className="h-4 w-4 text-[#0b72ce]" />
+                <span>لوحة التوجيه المتقدم للبنوك والصفحات</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBankRouter(false)}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-600 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
+              >
+                <X className="h-3.5 w-3.5" />
+                إغلاق
+              </button>
+            </div>
+            <VisitorRedirectControl
+              visitorId={visitor.id || ""}
+              currentPage={String(
+                visitor.redirectPage || visitor.currentPage || "",
+              )}
+              selectedBankId={visitor.selectedBankId}
+              selectedBankName={visitor.selectedBankName}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Main Workspace: Chronological Chat Stream + Left Canvas Area */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden bg-white dark:bg-slate-950">
@@ -1599,49 +1639,69 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
             <button
               type="button"
               onClick={() => scrollToLatest("smooth")}
-              className="sticky bottom-3 left-1/2 z-20 mx-auto flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-[#0b72ce] px-4 py-2 text-xs font-bold text-white shadow-lg hover:bg-blue-700 transition-all"
+              className="sticky bottom-3 left-1/2 z-20 mx-auto flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-[#0b72ce] px-4 py-2 text-xs font-bold text-white shadow-lg hover:bg-blue-700 transition-colors"
             >
-              <ArrowDown className="h-3.5 w-3.5 animate-bounce" />
+              <ArrowDown className="h-3.5 w-3.5" />
               <span>الانتقال إلى الأحدث</span>
             </button>
           )}
         </div>
 
-        {/* Left Auxiliary Panel matching the vertical split in the Nexa Flow screenshot */}
-        <div className="hidden w-[240px] shrink-0 border-r border-[#e4e7ec] bg-[#fcfcfd] p-4 xl:block dark:border-slate-800 dark:bg-slate-900/30">
+        {/* Left Auxiliary Panel matching the vertical split in the Nexa Flow workspace */}
+        <div className="hidden w-[250px] shrink-0 border-r border-[#e4e7ec] bg-[#fcfcfd] p-4 xl:block dark:border-slate-800 dark:bg-[#0d1424]/50">
           <div className="text-xs font-bold text-slate-400 dark:text-slate-500">
             ملخص حالة الجلسة
           </div>
           <div className="mt-3 space-y-2.5 text-xs">
-            <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-              <span className="text-slate-500">الحالة</span>
+            <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-white p-2.5 dark:border-slate-800 dark:bg-[#0d1424]">
+              <span className="text-slate-500 dark:text-slate-400">الحالة</span>
               <span
                 className={`font-bold ${
-                  visitor.isOnline ? "text-emerald-600" : "text-slate-400"
+                  visitor.isOnline ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400"
                 }`}
               >
-                {visitor.isOnline ? "متصل الآن ●" : "غير متصل"}
+                {visitor.isOnline ? "متصل الآن" : "غير متصل"}
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-              <span className="text-slate-500">عدد الأحداث</span>
-              <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+            <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-white p-2.5 dark:border-slate-800 dark:bg-[#0d1424]">
+              <span className="text-slate-500 dark:text-slate-400">عدد الأحداث</span>
+              <span className="font-mono font-bold tabular-nums text-slate-800 dark:text-slate-200">
                 {sortedBubbles.length}
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-              <span className="text-slate-500">البطاقات المضافة</span>
-              <span className="font-mono font-bold text-[#0b72ce]">
+            <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-white p-2.5 dark:border-slate-800 dark:bg-[#0d1424]">
+              <span className="text-slate-500 dark:text-slate-400">البطاقات المضافة</span>
+              <span className="font-mono font-bold tabular-nums text-[#0b72ce] dark:text-blue-400">
                 {sortedCardHistory.length}
               </span>
             </div>
 
+            {/* Selected Bank Summary & Quick Switch */}
+            <div className="rounded-lg border border-slate-200/80 bg-white p-2.5 dark:border-slate-800 dark:bg-[#0d1424]">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500 dark:text-slate-400">البنك المحدد</span>
+                <button
+                  type="button"
+                  onClick={() => setShowBankRouter((prev) => !prev)}
+                  className="text-[11px] font-bold text-[#0b72ce] hover:underline dark:text-blue-400"
+                >
+                  {showBankRouter ? "إخفاء" : "تغيير / توجيه"}
+                </button>
+              </div>
+              <p className="mt-1 truncate font-bold text-slate-800 dark:text-slate-100">
+                {visitor.selectedBankName || "لم يتم اختيار بنك"}
+              </p>
+            </div>
+
             {/* Dedicated Nafad authNumber Card in Left Panel */}
-            <div className="mt-4 rounded-xl border border-slate-200/90 bg-white p-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="mt-4 rounded-xl border border-slate-200/90 bg-white p-3 dark:border-slate-800 dark:bg-[#0d1424]">
               <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-100">
-                <span>🇸🇦 رقم تحقق نفاذ</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>رقم تحقق نفاذ</span>
+                </span>
                 {currentNafadAuthNumber && (
-                  <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-xs font-black text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                  <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-xs font-black tabular-nums text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                     {currentNafadAuthNumber}
                   </span>
                 )}
@@ -1661,7 +1721,7 @@ export function VisitorDetails({ visitor, onBack }: VisitorDetailsProps) {
                     }
                   }}
                   placeholder="أدخل رقم نفاذ..."
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-center font-mono text-sm font-bold text-slate-900 focus:border-[#0b72ce] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-center font-mono text-sm font-bold tabular-nums text-slate-900 focus:border-[#0b72ce] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                 />
                 <button
                   type="button"

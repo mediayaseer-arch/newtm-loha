@@ -111,7 +111,7 @@ export async function requireAdmin() {
   if (!user) {
     try {
       const cookieStore = await cookies();
-      const cookieToken = cookieStore.get("bcare_admin_token")?.value;
+      const cookieToken = cookieStore.get("spacedata_admin_token")?.value;
       if (cookieToken) {
         user = await resolveUserFromToken(decodeURIComponent(cookieToken));
       }

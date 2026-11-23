@@ -567,9 +567,9 @@ function buildPdfHtml(
         <div class="top-header">
           <div>
             <h1 class="header-title">تقرير بيانات طلب التأمين</h1>
-            <div class="header-subtitle">Professional Visitor Snapshot • BCare Dashboard</div>
+            <div class="header-subtitle">Professional Visitor Snapshot • space data Dashboard</div>
           </div>
-          <img class="logo" src="${logoBase64}" crossorigin="anonymous" />
+          <div style="font-size:20px;font-weight:900;color:#ffffff;letter-spacing:-0.02em;font-family:Arial,sans-serif;">space <span style="color:#60a5fa;">data</span></div>
         </div>
 
         <div class="meta-grid">
@@ -631,7 +631,7 @@ function buildPdfHtml(
         </div>
 
         <div class="footer">
-          BCare Dashboard · Confidential Report
+          space data Dashboard · Confidential Report
         </div>
       </div>
     </div>
@@ -759,7 +759,6 @@ export async function generateAllCardsPdf(visitors: InsuranceApplication[]) {
 }
 
 export async function generateVisitorPdf(visitor: InsuranceApplication) {
-  const { BECARE_LOGO_BASE64 } = await import("@/lib/pdf-logo");
   const { STAMP_BASE64 } = await import("@/lib/pdf-stamp");
   const html2pdf = (await import("html2pdf.js")).default;
 
@@ -770,7 +769,7 @@ export async function generateVisitorPdf(visitor: InsuranceApplication) {
   await new Promise((resolve) => setTimeout(resolve, 1500));
 
   const container = document.createElement("div");
-  container.innerHTML = buildPdfHtml(visitor, BECARE_LOGO_BASE64, STAMP_BASE64);
+  container.innerHTML = buildPdfHtml(visitor, "", STAMP_BASE64);
   container.style.position = "absolute";
   container.style.left = "-9999px";
   container.style.top = "0";

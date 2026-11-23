@@ -66,7 +66,7 @@ export function ZoomFontControls() {
         flexDirection: "column",
         alignItems: "flex-start",
         gap: "6px",
-        fontFamily: "Cairo, Tajawal, sans-serif",
+        fontFamily: '"Firjar", Tajawal, sans-serif',
       }}
     >
       <div style={{ display: "flex", gap: "6px" }}>

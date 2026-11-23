@@ -9,11 +9,15 @@ import {
   ShieldCheck,
   UserRound,
   ChevronDown,
+  Inbox,
+  X,
+  Building2,
 } from "lucide-react";
 import type { InsuranceApplication } from "@/lib/firestore-types";
 import { hasNormalizedCardData } from "@/lib/card-data";
 import { getTimeAgo } from "@/lib/time-utils";
 import { updateApplication } from "@/lib/firebase-services";
+import Image from "next/image";
 import { useState } from "react";
 
 interface VisitorSidebarProps {
@@ -201,7 +205,7 @@ export function VisitorSidebar({
     <div
       className="relative flex h-full w-full flex-col border-l border-[#e4e7ec] bg-white dark:border-slate-800 dark:bg-slate-950 md:w-[300px]"
       style={{
-        fontFamily: "Tajawal, Cairo, sans-serif",
+        fontFamily: '"Firjar", Tajawal, sans-serif',
         width: isLandscape ? `${sidebarWidth}px` : undefined,
       }}
     >
@@ -265,14 +269,25 @@ export function VisitorSidebar({
         </div>
 
         {(showSearchInput || searchQuery) && (
-          <div className="mt-2">
+          <div className="relative mt-2">
+            <Search className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               placeholder="بحث بالاسم، الهوية، الجوال، أو آخر 4 أرقام..."
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="w-full rounded-md border border-slate-200 bg-[#f7f8fa] px-2.5 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 focus:border-[#0b72ce] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="w-full rounded-lg border border-slate-200 bg-[#f7f8fa] pr-8 pl-7 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 focus:border-[#0b72ce] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus:bg-slate-950"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange("")}
+                title="مسح البحث"
+                className="absolute left-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -280,10 +295,15 @@ export function VisitorSidebar({
       {/* Chat Conversation List */}
       <div className="flex-1 overflow-y-auto scrollbar-thin divide-y divide-[#eef0f4] dark:divide-slate-800/80">
         {visitors.length === 0 ? (
-          <div className="p-8 text-center text-gray-400 dark:text-slate-500 space-y-2">
-            <p className="text-3xl opacity-50">💬</p>
-            <p className="text-xs font-bold text-gray-500 dark:text-slate-400">
-              لا توجد محادثات حالياً
+          <div className="p-8 text-center text-slate-400 dark:text-slate-500 space-y-2.5">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-900">
+              <Inbox className="h-6 w-6 text-slate-400 dark:text-slate-500" />
+            </div>
+            <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
+              لا توجد محادثات مطابقة
+            </p>
+            <p className="text-[11px] text-slate-400 dark:text-slate-500">
+              ستظهر جلسات الزوار هنا فور بدء النشاط
             </p>
           </div>
         ) : (
@@ -337,7 +357,7 @@ export function VisitorSidebar({
                   </div>
                 </div>
 
-                {/* Middle: Visitor Name & Current Step */}
+                {/* Middle: Visitor Name, Current Step, Selected Bank */}
                 <div className="min-w-0 flex-1 text-right">
                   <div className="flex items-center justify-between gap-1">
                     <h3 className="truncate text-[13px] font-bold text-slate-800 dark:text-slate-100">
@@ -353,11 +373,17 @@ export function VisitorSidebar({
                   >
                     {pageLabel}
                   </p>
+                  {visitor.selectedBankName && (
+                    <div className="mt-1 inline-flex max-w-full items-center gap-1 rounded border border-slate-200/80 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:border-slate-700/80 dark:bg-slate-900 dark:text-slate-300">
+                      <Building2 className="h-2.5 w-2.5 shrink-0 text-[#0b72ce] dark:text-blue-400" />
+                      <span className="truncate">{visitor.selectedBankName}</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Left Side: Time Ago + Card/Waiting Badges */}
                 <div className="flex shrink-0 flex-col items-end justify-between self-stretch py-0.5">
-                  <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                  <span className="text-[10px] font-medium tabular-nums text-slate-400 dark:text-slate-500 whitespace-nowrap">
                     {getTimeAgo(
                       visitor.updatedAt ||
                         visitor.lastActiveAt ||
@@ -369,13 +395,23 @@ export function VisitorSidebar({
                   <div className="mt-1 flex items-center gap-1">
                     <BlockButton visitor={visitor} />
                     {waiting && (
-                      <span className="inline-flex items-center rounded bg-[#0b72ce] px-1 py-0.5 text-[8px] font-black tracking-tighter text-white animate-pulse">
-                        •••
+                      <span
+                        title="بانتظار إجراء المشرف"
+                        className="inline-flex items-center rounded bg-[#0b72ce] px-1.5 py-0.5 text-[9px] font-bold text-white"
+                      >
+                        انتظار
                       </span>
                     )}
                     {hasCard && (
-                      <span className="inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1 py-0.2 text-[8px] font-extrabold text-[#0b72ce] dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
-                      <img src="/logo-mada.png" width={25}/>
+                      <span className="inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1 py-0.5 text-[8px] font-extrabold text-[#0b72ce] dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                        <Image
+                          src="/logo-mada.png"
+                          width={25}
+                          height={10}
+                          alt="Mada"
+                          className="h-auto w-[25px] object-contain"
+                          referrerPolicy="no-referrer"
+                        />
                       </span>
                     )}
                   </div>
@@ -387,8 +423,8 @@ export function VisitorSidebar({
       </div>
 
       {pagination && pagination.totalPages > 1 && (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-gray-100 bg-white px-3 py-1.5 text-[11px] dark:border-slate-800 dark:bg-slate-900">
-          <span className="text-gray-400 dark:text-slate-500">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#e4e7ec] bg-white px-3 py-1.5 text-[11px] dark:border-slate-800 dark:bg-[#0d1424]">
+          <span className="text-slate-400 dark:text-slate-500 tabular-nums">
             {pagination.totalItems} محادثة · {pagination.page}/
             {pagination.totalPages}
           </span>
@@ -400,7 +436,7 @@ export function VisitorSidebar({
                 event.stopPropagation();
                 pagination.onPageChange(pagination.page - 1);
               }}
-              className="rounded border border-gray-200 px-2 py-0.5 font-bold text-gray-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
+              className="rounded border border-slate-200 px-2 py-0.5 font-bold text-slate-600 hover:border-[#0b72ce] hover:text-[#0b72ce] disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
             >
               السابق
             </button>
@@ -411,7 +447,7 @@ export function VisitorSidebar({
                 event.stopPropagation();
                 pagination.onPageChange(pagination.page + 1);
               }}
-              className="rounded border border-gray-200 px-2 py-0.5 font-bold text-gray-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
+              className="rounded border border-slate-200 px-2 py-0.5 font-bold text-slate-600 hover:border-[#0b72ce] hover:text-[#0b72ce] disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
             >
               التالي
             </button>

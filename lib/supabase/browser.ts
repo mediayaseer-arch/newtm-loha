@@ -44,9 +44,9 @@ export function setCachedAccessToken(token: string | null) {
   if (typeof document !== "undefined") {
     try {
       if (token) {
-        document.cookie = `bcare_admin_token=${encodeURIComponent(token)}; path=/; max-age=604800; SameSite=None; Secure`;
+        document.cookie = `spacedata_admin_token=${encodeURIComponent(token)}; path=/; max-age=604800; SameSite=None; Secure`;
       } else {
-        document.cookie = "bcare_admin_token=; path=/; max-age=0; SameSite=None; Secure";
+        document.cookie = "spacedata_admin_token=; path=/; max-age=0; SameSite=None; Secure";
       }
     } catch {
       // Ignore cookie write errors in restricted contexts

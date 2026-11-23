@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    response.cookies.set("bcare_admin_token", data.session.access_token, {
+    response.cookies.set("spacedata_admin_token", data.session.access_token, {
       path: "/",
       maxAge: 60 * 60 * 24 * 7,
       sameSite: "none",

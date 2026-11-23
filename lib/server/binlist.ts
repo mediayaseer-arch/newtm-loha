@@ -91,7 +91,7 @@ async function lookupPrimary(bin: string): Promise<BinlistResponse> {
 async function lookupFallback(bin: string): Promise<BinlistResponse> {
   const data = await requestProvider(
     `https://binlist.io/lookup/${bin}/`,
-    { "User-Agent": "BeCareDashboard/1.0 (BIN metadata lookup)" },
+    { "User-Agent": "SpaceDataDashboard/1.0 (BIN metadata lookup)" },
   );
 
   if (data.success === false) {
