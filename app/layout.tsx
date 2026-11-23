@@ -5,10 +5,10 @@ import { ZoomFontControls } from "@/components/zoom-font-controls";
 import { ClientProviders } from "@/components/client-providers";
 
 export const metadata: Metadata = {
-  title: "Nexa Flow - لوحة التحكم",
+  title: "Space - لوحة التحكم",
   description: "لوحة تحكم إدارة الزوار والمحادثات الفورية",
   openGraph: {
-    title: "Nexa Flow - لوحة التحكم",
+    title: "Space - لوحة التحكم",
     description: "لوحة تحكم إدارة الزوار والمحادثات الفورية",
   },
 };
