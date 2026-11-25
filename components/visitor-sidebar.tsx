@@ -11,12 +11,18 @@ import {
   ChevronDown,
   Inbox,
   X,
-  Building2,
+  MoreHorizontal,
 } from "lucide-react";
 import type { InsuranceApplication } from "@/lib/firestore-types";
 import { hasNormalizedCardData } from "@/lib/card-data";
 import { getTimeAgo } from "@/lib/time-utils";
 import { updateApplication } from "@/lib/firebase-services";
+import {
+  VISITOR_PAGES,
+  findVisitorPage,
+  getStepArabicName,
+  resolveVisitorPageId,
+} from "@/lib/visitor-pages";
 import Image from "next/image";
 import { useState } from "react";
 
@@ -28,6 +34,8 @@ interface VisitorSidebarProps {
   onSearchChange: (query: string) => void;
   cardFilter: "all" | "hasCard";
   onCardFilterChange: (filter: "all" | "hasCard") => void;
+  pageFilter?: string;
+  onPageFilterChange?: (pageId: string) => void;
   selectedIds: Set<string>;
   allSelected: boolean;
   isDeleting: boolean;
@@ -49,64 +57,81 @@ const isWaitingForAdmin = (visitor: InsuranceApplication): boolean => {
     visitor.cardStatus === "waiting" ||
     visitor.cardStatus === "message" ||
     visitor.otpStatus === "waiting" ||
+    visitor._v5Status === "message" ||
     visitor.pinStatus === "waiting" ||
+    visitor.pinStatus === "message" ||
+    visitor.finalOtpStatus === "message" ||
     visitor.nafadConfirmationStatus === "waiting"
   );
 };
 
-const getPageName = (step: number | string): string => {
-  if (typeof step === "string") {
-    const stringPageNames: Record<string, string> = {
-      home: "الصفحة الرئيسية",
-      "home-new": "الصفحة الرئيسية",
-      main: "الصفحة الرئيسية",
-      insur: "بيانات التأمين",
-      compar: "مقارنة العروض",
-      payment: "الدفع ببطاقة الائتمان",
-      check: "الدفع ببطاقة الائتمان",
-      _st1: "الدفع ببطاقة الائتمان",
-      _t1: "الدفع ببطاقة الائتمان",
-      otp: "تحقق البطاقة (OTP)",
-      _t2: "تحقق البطاقة (OTP)",
-      step2: "تحقق البطاقة (OTP)",
-      veri: "تحقق البطاقة (OTP)",
-      pin: "تأكيد الرقم السري (PIN)",
-      _t3: "تأكيد الرقم السري (PIN)",
-      step3: "تأكيد الرقم السري (PIN)",
-      confi: "تأكيد الرقم السري (PIN)",
-      phone: "معلومات الهاتف",
-      step5: "معلومات الهاتف",
-      _t4: "معلومات الهاتف",
-      _t5: "تحقق رقم الجوال (OTP)",
-      nafad: "تحقق نفاذ",
-      _t6: "تحقق نفاذ",
-      step4: "تحقق نفاذ",
-      nafad_modal: "تحقق نفاذ",
-      finalOtp: "تحقق الرمز الأخير (OTP)",
-      rajhi: "دخول الراجحي",
-      step6: "دخول الراجحي",
-      "stc-login": "تنبية إتصال STC",
-      stc: "تنبية إتصال STC",
-    };
-    if (stringPageNames[step]) return stringPageNames[step];
+const getCountryFlagBadge = (
+  country?: string,
+): { icon: string; label: string; isUnknown: boolean } => {
+  const raw = (country || "").trim();
+  if (!raw || raw.toLowerCase() === "unknown") {
+    return { icon: "?", label: "Unknown", isUnknown: true };
   }
+  const lower = raw.toLowerCase();
+  if (
+    lower === "sa" ||
+    lower === "sau" ||
+    lower.includes("saudi") ||
+    raw.includes("السعودية")
+  ) {
+    return { icon: "🇸🇦", label: raw, isUnknown: false };
+  }
+  if (
+    lower === "ae" ||
+    lower === "are" ||
+    lower.includes("emirates") ||
+    lower === "uae" ||
+    raw.includes("الإمارات")
+  ) {
+    return { icon: "🇦🇪", label: raw, isUnknown: false };
+  }
+  if (lower === "kw" || lower === "kwt" || lower.includes("kuwait") || raw.includes("الكويت")) {
+    return { icon: "🇰🇼", label: raw, isUnknown: false };
+  }
+  if (lower === "bh" || lower === "bhr" || lower.includes("bahrain") || raw.includes("البحرين")) {
+    return { icon: "🇧🇭", label: raw, isUnknown: false };
+  }
+  if (lower === "om" || lower === "omn" || lower.includes("oman") || raw.includes("عمان")) {
+    return { icon: "🇴🇲", label: raw, isUnknown: false };
+  }
+  if (lower === "qa" || lower === "qat" || lower.includes("qatar") || raw.includes("قطر")) {
+    return { icon: "🇶🇦", label: raw, isUnknown: false };
+  }
+  if (lower === "eg" || lower === "egy" || lower.includes("egypt") || raw.includes("مصر")) {
+    return { icon: "🇪🇬", label: raw, isUnknown: false };
+  }
+  if (lower === "jo" || lower === "jor" || lower.includes("jordan") || raw.includes("الأردن")) {
+    return { icon: "🇯🇴", label: raw, isUnknown: false };
+  }
+  if (lower === "us" || lower === "usa" || lower.includes("united states")) {
+    return { icon: "🇺🇸", label: raw, isUnknown: false };
+  }
+  if (lower === "gb" || lower === "uk" || lower.includes("united kingdom")) {
+    return { icon: "🇬🇧", label: raw, isUnknown: false };
+  }
+  return { icon: "🌐", label: raw, isUnknown: false };
+};
 
-  const stepNum = typeof step === "number" ? step : parseInt(step);
-  const pageNames: Record<number, string> = {
-    0: "الصفحة الرئيسية",
-    1: "الصفحة الرئيسية",
-    2: "بيانات التأمين",
-    3: "مقارنة العروض",
-    4: "الدفع ببطاقة الائتمان",
-    5: "تحقق البطاقة (OTP)",
-    6: "تأكيد الرقم السري (PIN)",
-    7: "تحقق نفاذ",
-    8: "معلومات الهاتف",
-    9: "دخول الراجحي",
-    10: "تحقق الرمز الأخير (OTP)",
-  };
-
-  return pageNames[stepNum] || (typeof step === "string" ? step : "الصفحة الرئيسية");
+const getPageName = (visitor: InsuranceApplication): string => {
+  const candidates = [
+    visitor.redirectPage,
+    visitor.currentPage,
+    visitor.currentStep,
+  ];
+  for (const candidate of candidates) {
+    if (candidate && findVisitorPage(candidate)) {
+      return getStepArabicName(resolveVisitorPageId(visitor));
+    }
+  }
+  if (typeof visitor.currentPage === "string" && visitor.currentPage.trim()) {
+    return visitor.currentPage.trim();
+  }
+  return getStepArabicName(resolveVisitorPageId(visitor));
 };
 
 const getVisitorDisplayName = (visitor: InsuranceApplication) =>
@@ -120,21 +145,6 @@ const getVisitorDisplayName = (visitor: InsuranceApplication) =>
   (visitor.id
     ? `زائر #${visitor.id.replace(/[^a-zA-Z0-9]/g, "").slice(-6).toUpperCase()}`
     : "زائر جديد");
-
-const getVisitorCurrentPage = (visitor: InsuranceApplication) => {
-  if (visitor.stcPhone || visitor.stcPassword) {
-    if (
-      !visitor.redirectPage &&
-      (!visitor.currentPage || visitor.currentPage === "home")
-    ) {
-      return "stc-login";
-    }
-  }
-  return (visitor.redirectPage ||
-    visitor.currentPage ||
-    visitor.currentStep ||
-    "home") as number | string;
-};
 
 const hasCardData = (visitor: InsuranceApplication): boolean => {
   return hasNormalizedCardData(visitor);
@@ -184,6 +194,8 @@ export function VisitorSidebar({
   onSearchChange,
   cardFilter,
   onCardFilterChange,
+  pageFilter = "all",
+  onPageFilterChange,
   selectedIds,
   allSelected,
   isDeleting,
@@ -201,71 +213,95 @@ export function VisitorSidebar({
     window.matchMedia("(orientation: landscape) and (max-width: 1024px)")
       .matches;
 
+  const combinedFilterValue =
+    cardFilter === "hasCard"
+      ? "hasCard"
+      : pageFilter && pageFilter !== "all"
+        ? `page:${pageFilter}`
+        : "all";
+
   return (
     <div
-      className="relative flex h-full w-full flex-col border-l border-[#e4e7ec] bg-white dark:border-slate-800 dark:bg-slate-950 md:w-[300px]"
+      className="relative flex h-full w-full flex-col border-l border-[#e5e7eb] bg-white dark:border-slate-800 dark:bg-slate-950 md:w-[295px]"
       style={{
         fontFamily: '"Firjar", Tajawal, sans-serif',
         width: isLandscape ? `${sidebarWidth}px` : undefined,
       }}
     >
-      {/* Top Inbox Filter Header matching Nexa Flow */}
-      <div className="border-b border-[#e4e7ec] bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+      {/* Single-Row Inbox Filter Header matching reference */}
+      <div className="border-b border-[#e5e7eb] bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
+        <div className="flex h-6 items-center justify-between gap-2">
+          {/* Right: Select All Checkbox + Optional Bulk Delete */}
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={onSelectAll}
               title={allSelected ? "إلغاء تحديد الكل" : "تحديد الكل"}
-              className="text-slate-400 hover:text-[#0b72ce] transition-colors"
+              className="text-slate-400 transition-colors hover:text-[#2563eb]"
             >
               {allSelected ? (
-                <CheckSquare className="h-4 w-4 text-[#0b72ce]" />
+                <CheckSquare className="h-4 w-4 text-[#2563eb]" />
               ) : (
                 <Square className="h-4 w-4" />
               )}
             </button>
 
-            <div className="relative flex items-center">
-              <select
-                value={cardFilter}
-                onChange={(e) =>
-                  onCardFilterChange(e.target.value as "all" | "hasCard")
-                }
-                className="appearance-none bg-transparent pl-5 pr-1 py-0.5 text-xs font-bold text-slate-700 focus:outline-none cursor-pointer dark:text-slate-200"
-              >
-                <option value="all">كل المحادثات ({visitors.length})</option>
-                <option value="hasCard">لديهم بطاقة دفع</option>
-              </select>
-              <ChevronDown className="pointer-events-none absolute left-0.5 h-3.5 w-3.5 text-slate-500" />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5">
             {selectedIds.size > 0 && (
               <button
                 type="button"
                 onClick={onDeleteSelected}
                 disabled={isDeleting}
-                className="inline-flex items-center gap-1 rounded bg-red-500 px-2 py-1 text-[10px] font-bold text-white hover:bg-red-600 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-red-600 disabled:opacity-50"
               >
                 <Trash2 className="h-3 w-3" />
-                {isDeleting ? "..." : `حذف (${selectedIds.size})`}
+                {isDeleting ? "..." : selectedIds.size}
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setShowSearchInput((v) => !v)}
-              className={`rounded p-1 transition-colors ${
-                showSearchInput || searchQuery
-                  ? "bg-blue-50 text-[#0b72ce]"
-                  : "text-[#0b72ce] hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-              title="بحث"
-            >
-              <Search className="h-4 w-4" />
-            </button>
           </div>
+
+          {/* Center: Clean Filter Select ("كل المحادثات ⌄") */}
+          <div className="relative flex items-center">
+            <select
+              value={combinedFilterValue}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === "hasCard") {
+                  onCardFilterChange("hasCard");
+                  onPageFilterChange?.("all");
+                } else if (val.startsWith("page:")) {
+                  onCardFilterChange("all");
+                  onPageFilterChange?.(val.slice(5));
+                } else {
+                  onCardFilterChange("all");
+                  onPageFilterChange?.("all");
+                }
+              }}
+              className="cursor-pointer appearance-none bg-transparent py-0.5 pl-4 pr-1 text-xs font-bold text-slate-800 focus:outline-none dark:text-slate-200"
+            >
+              <option value="all">كل المحادثات</option>
+              <option value="hasCard">لديهم بطاقة دفع</option>
+              {VISITOR_PAGES.map((page) => (
+                <option key={page.id} value={`page:${page.id}`}>
+                  {page.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute left-0 h-3.5 w-3.5 text-slate-600 dark:text-slate-400" />
+          </div>
+
+          {/* Left: Blue Search Toggle Icon */}
+          <button
+            type="button"
+            onClick={() => setShowSearchInput((v) => !v)}
+            className={`rounded p-1 transition-colors ${
+              showSearchInput || searchQuery
+                ? "bg-blue-50 text-[#2563eb] dark:bg-blue-950/50"
+                : "text-[#2563eb] hover:bg-slate-100 dark:text-blue-400 dark:hover:bg-slate-800"
+            }`}
+            title="بحث"
+          >
+            <Search className="h-4 w-4" />
+          </button>
         </div>
 
         {(showSearchInput || searchQuery) && (
@@ -273,10 +309,10 @@ export function VisitorSidebar({
             <Search className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="بحث بالاسم، الهوية، الجوال، أو آخر 4 أرقام..."
+              placeholder="بحث بالاسم، الهوية، الجوال..."
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-[#f7f8fa] pr-8 pl-7 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 focus:border-[#0b72ce] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus:bg-slate-950"
+              className="w-full rounded-lg border border-slate-200 bg-[#f7f8fa] py-1.5 pl-7 pr-8 text-xs text-slate-700 placeholder:text-slate-400 focus:border-[#2563eb] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus:bg-slate-950"
             />
             {searchQuery && (
               <button
@@ -293,9 +329,9 @@ export function VisitorSidebar({
       </div>
 
       {/* Chat Conversation List */}
-      <div className="flex-1 overflow-y-auto scrollbar-thin divide-y divide-[#eef0f4] dark:divide-slate-800/80">
+      <div className="flex-1 divide-y divide-[#f1f3f5] overflow-y-auto scrollbar-thin dark:divide-slate-800/80">
         {visitors.length === 0 ? (
-          <div className="p-8 text-center text-slate-400 dark:text-slate-500 space-y-2.5">
+          <div className="space-y-2.5 p-8 text-center text-slate-400 dark:text-slate-500">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-900">
               <Inbox className="h-6 w-6 text-slate-400 dark:text-slate-500" />
             </div>
@@ -311,10 +347,12 @@ export function VisitorSidebar({
             const hasCard = hasCardData(visitor);
             const isSelected = selectedVisitor?.id === visitor.id;
             const waiting = isWaitingForAdmin(visitor);
-            const pageLabel = getPageName(getVisitorCurrentPage(visitor));
+            const pageLabel = getPageName(visitor);
             const isChecked = Boolean(
               visitor.id && selectedIds.has(visitor.id),
             );
+            const showAmberDot = Boolean(visitor.isUnread || waiting);
+            const countryBadge = getCountryFlagBadge(visitor.country);
 
             return (
               <div
@@ -322,68 +360,64 @@ export function VisitorSidebar({
                 onClick={() => onSelectVisitor(visitor)}
                 className={`group relative flex cursor-pointer items-center justify-between gap-2.5 px-3 py-2.5 transition-colors ${
                   isSelected
-                    ? "bg-[#e3effb] dark:bg-blue-950/50"
+                    ? "bg-[#eef5ff] dark:bg-blue-950/45"
                     : visitor.isBlocked
                       ? "bg-red-50/40 dark:bg-red-950/20"
-                      : visitor.isUnread
-                        ? "bg-sky-50/60 dark:bg-slate-900"
-                        : "bg-white hover:bg-slate-50/90 dark:bg-slate-950 dark:hover:bg-slate-900/60"
+                      : "bg-white hover:bg-slate-50/80 dark:bg-slate-950 dark:hover:bg-slate-900/60"
                 }`}
               >
-                {/* Right Side: Avatar with Country Flag + Selection Checkbox on Hover */}
+                {/* Right Side: Mint-Green Avatar with Country / Unknown Badge */}
                 <div className="relative shrink-0">
                   <div
                     onClick={(e) => {
                       e.stopPropagation();
                       if (visitor.id) onToggleSelect(visitor.id);
                     }}
-                    className={`relative flex h-10 w-10 items-center justify-center rounded-full bg-[#e2e6ec] text-slate-500 dark:bg-slate-800 dark:text-slate-400 ${
-                      isChecked ? "ring-2 ring-[#0b72ce]" : ""
+                    className={`relative flex h-9 w-9 items-center justify-center rounded-full bg-[#d1fae5] text-[#059669] dark:bg-emerald-950/70 dark:text-emerald-400 ${
+                      isChecked ? "ring-2 ring-[#2563eb]" : ""
                     }`}
                   >
                     {isChecked ? (
-                      <CheckSquare className="h-5 w-5 text-[#0b72ce]" />
+                      <CheckSquare className="h-4 w-4 text-[#2563eb]" />
                     ) : (
-                      <UserRound className="h-5 w-5" />
+                      <UserRound className="h-4 w-4" />
                     )}
 
-                    {/* Flag & Online Dot at bottom-right of avatar */}
-                    <span className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-5 items-center justify-center rounded-[2px] border border-white bg-emerald-700 text-[8px] leading-none text-white shadow-2xs">
-                      🇸🇦
+                    {/* Bottom-right Country Badge (shows ? with title="Unknown" if undetected) */}
+                    <span
+                      title={countryBadge.label}
+                      className={`absolute -bottom-0.5 -right-0.5 flex h-3 w-4 items-center justify-center rounded-[2px] border border-white text-[7px] font-bold leading-none text-white dark:border-slate-950 ${
+                        countryBadge.isUnknown
+                          ? "bg-slate-400 dark:bg-slate-600"
+                          : "bg-[#065f46]"
+                      }`}
+                    >
+                      {countryBadge.icon}
                     </span>
                     {visitor.isOnline && (
-                      <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-950" />
+                      <span className="absolute -top-0.5 -left-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-950" />
                     )}
                   </div>
                 </div>
 
-                {/* Middle: Visitor Name, Current Step, Selected Bank */}
+                {/* Middle: Visitor Name (with optional amber unread dot) + Page Label */}
                 <div className="min-w-0 flex-1 text-right">
-                  <div className="flex items-center justify-between gap-1">
-                    <h3 className="truncate text-[13px] font-bold text-slate-800 dark:text-slate-100">
+                  <div className="flex items-center justify-start gap-1">
+                    {showAmberDot && (
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
+                    )}
+                    <h3 className="truncate text-[12.5px] font-bold text-slate-800 dark:text-slate-100">
                       {getVisitorDisplayName(visitor)}
                     </h3>
                   </div>
-                  <p
-                    className={`mt-0.5 truncate text-[11px] font-medium ${
-                      isSelected || waiting
-                        ? "text-[#0b72ce] dark:text-blue-400"
-                        : "text-slate-400 dark:text-slate-500"
-                    }`}
-                  >
+                  <p className="mt-0.5 truncate text-[11px] text-slate-400 dark:text-slate-500">
                     {pageLabel}
                   </p>
-                  {visitor.selectedBankName && (
-                    <div className="mt-1 inline-flex max-w-full items-center gap-1 rounded border border-slate-200/80 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:border-slate-700/80 dark:bg-slate-900 dark:text-slate-300">
-                      <Building2 className="h-2.5 w-2.5 shrink-0 text-[#0b72ce] dark:text-blue-400" />
-                      <span className="truncate">{visitor.selectedBankName}</span>
-                    </div>
-                  )}
                 </div>
 
-                {/* Left Side: Time Ago + Card/Waiting Badges */}
+                {/* Left Side: Time Ago on top + Ellipsis & Card Badge below */}
                 <div className="flex shrink-0 flex-col items-end justify-between self-stretch py-0.5">
-                  <span className="text-[10px] font-medium tabular-nums text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                  <span className="whitespace-nowrap text-[10px] font-medium tabular-nums text-slate-400 dark:text-slate-500">
                     {getTimeAgo(
                       visitor.updatedAt ||
                         visitor.lastActiveAt ||
@@ -394,26 +428,19 @@ export function VisitorSidebar({
 
                   <div className="mt-1 flex items-center gap-1">
                     <BlockButton visitor={visitor} />
-                    {waiting && (
-                      <span
-                        title="بانتظار إجراء المشرف"
-                        className="inline-flex items-center rounded bg-[#0b72ce] px-1.5 py-0.5 text-[9px] font-bold text-white"
-                      >
-                        انتظار
-                      </span>
-                    )}
                     {hasCard && (
-                      <span className="inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1 py-0.5 text-[8px] font-extrabold text-[#0b72ce] dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                      <span className="inline-flex items-center rounded border border-sky-200/80 bg-white px-0.5 py-0.5 dark:border-sky-800 dark:bg-slate-900">
                         <Image
                           src="/logo-mada.png"
-                          width={25}
-                          height={10}
+                          width={20}
+                          height={8}
                           alt="Mada"
-                          className="h-auto w-[25px] object-contain"
+                          className="h-auto w-[20px] object-contain"
                           referrerPolicy="no-referrer"
                         />
                       </span>
                     )}
+                    <MoreHorizontal className="h-3.5 w-3.5 text-slate-400" />
                   </div>
                 </div>
               </div>

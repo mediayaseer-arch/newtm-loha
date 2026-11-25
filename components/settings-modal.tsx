@@ -15,6 +15,7 @@ import { toast } from "sonner"
 interface SettingsModalProps {
   isOpen: boolean
   onClose: () => void
+  initialTab?: "cards" | "countries"
 }
 
 const COUNTRIES = [
@@ -38,7 +39,7 @@ const COUNTRIES = [
   { code: "SDN", name: "السودان", flag: "🇸🇩" },
 ]
 
-export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
+export function SettingsModal({ isOpen, onClose, initialTab = "cards" }: SettingsModalProps) {
   const [settings, setSettings] = useState<Settings>({
     blockedCardBins: [],
     allowedCountries: []
@@ -46,7 +47,13 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const [newBinsInput, setNewBinsInput] = useState("")
   const [selectedCountry, setSelectedCountry] = useState("")
   const [loading, setLoading] = useState(false)
-  const [activeTab, setActiveTab] = useState<"cards" | "countries">("cards")
+  const [selectedTab, setSelectedTab] = useState<"cards" | "countries" | null>(null)
+  const activeTab = selectedTab ?? initialTab
+
+  const handleClose = () => {
+    setSelectedTab(null)
+    onClose()
+  }
 
   const loadSettings = async () => {
     try {
@@ -151,7 +158,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-extrabold sm:text-2xl tracking-tight">إعدادات النظام</h2>
             <button
-              onClick={onClose}
+              onClick={handleClose}
               className="p-2 hover:bg-white/10 rounded-xl transition-all duration-200"
             >
               <X className="w-5 h-5" />
@@ -161,7 +168,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
         <div className="grid grid-cols-2 border-b border-gray-100 dark:border-slate-800">
           <button
-            onClick={() => setActiveTab("cards")}
+            onClick={() => setSelectedTab("cards")}
             className={`px-2 py-3 text-xs font-semibold transition-all duration-200 sm:px-6 sm:py-4 sm:text-base ${
               activeTab === "cards"
                 ? "text-blue-600 dark:text-blue-400 border-b-2 border-blue-500 bg-blue-50/50 dark:bg-blue-950/30"
@@ -174,7 +181,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             </div>
           </button>
           <button
-            onClick={() => setActiveTab("countries")}
+            onClick={() => setSelectedTab("countries")}
             className={`px-2 py-3 text-xs font-semibold transition-all duration-200 sm:px-6 sm:py-4 sm:text-base ${
               activeTab === "countries"
                 ? "text-violet-600 dark:text-violet-400 border-b-2 border-violet-500 bg-violet-50/50 dark:bg-violet-950/30"
@@ -336,7 +343,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
         <div className="flex gap-3 border-t border-gray-100 dark:border-slate-800 bg-gray-50/60 dark:bg-slate-800/60 p-4">
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="flex-1 bg-gradient-to-r from-slate-600 to-slate-700 hover:from-slate-700 hover:to-slate-800 text-white py-3 rounded-xl font-semibold transition-all duration-200 shadow-sm"
           >
             إغلاق

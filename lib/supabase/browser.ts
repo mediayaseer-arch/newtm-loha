@@ -1,9 +1,43 @@
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./config";
+import {
+  getSupabasePublicConfig,
+  isPlausibleSupabaseKey,
+  resolveSupabaseUrl,
+  extractProjectRefFromUrl,
+  type SupabasePublicConfig,
+} from "./config";
 
 let client: SupabaseClient | null = null;
+let clientCacheKey = "";
+let runtimePublicConfig: SupabasePublicConfig | null = null;
 let cachedAccessToken: string | null = null;
 const memoryStorage = new Map<string, string>();
+
+export function setRuntimeSupabasePublicConfig(config?: {
+  url?: string;
+  anonKey?: string;
+}) {
+  if (!config?.url && !config?.anonKey) return;
+  const resolvedUrl = resolveSupabaseUrl(config.url);
+  const projectRef = extractProjectRefFromUrl(resolvedUrl);
+  const resolvedAnonKey = isPlausibleSupabaseKey(config.anonKey, projectRef)
+    ? config.anonKey.trim()
+    : getSupabasePublicConfig().anonKey;
+
+  const nextKey = `${resolvedUrl}::${resolvedAnonKey.slice(-16)}`;
+  if (clientCacheKey && clientCacheKey !== nextKey) {
+    client = null;
+  }
+  runtimePublicConfig = {
+    url: resolvedUrl,
+    anonKey: resolvedAnonKey,
+    projectRef,
+  };
+}
+
+function getActiveBrowserConfig(): SupabasePublicConfig {
+  return runtimePublicConfig ?? getSupabasePublicConfig();
+}
 
 const hybridStorage = {
   getItem(key: string): string | null {
@@ -54,18 +88,52 @@ export function setCachedAccessToken(token: string | null) {
   }
 }
 
+function getActiveAuthStorageKey(): string | null {
+  const { url } = getActiveBrowserConfig();
+  try {
+    const hostname = new URL(url).hostname;
+    const projectRef = hostname.split(".")[0];
+    return projectRef ? `sb-${projectRef}-auth-token` : null;
+  } catch {
+    return null;
+  }
+}
+
+function purgeStaleProjectTokens(activeKey: string | null) {
+  if (typeof window === "undefined") return;
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (
+        key &&
+        key.startsWith("sb-") &&
+        key.endsWith("-auth-token") &&
+        key !== activeKey
+      ) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage cleanup errors
+  }
+}
+
 function readTokenFromStorage(): string | null {
+  const activeKey = getActiveAuthStorageKey();
+  purgeStaleProjectTokens(activeKey);
+
   try {
     if (typeof window !== "undefined") {
-      for (let i = 0; i < window.localStorage.length; i++) {
-        const key = window.localStorage.key(i);
-        if (key && key.startsWith("sb-") && key.endsWith("-auth-token")) {
-          const raw = window.localStorage.getItem(key);
-          if (raw) {
-            const parsed = JSON.parse(raw) as Partial<Session>;
-            if (typeof parsed?.access_token === "string" && parsed.access_token) {
-              return parsed.access_token;
-            }
+      if (activeKey) {
+        const raw = window.localStorage.getItem(activeKey);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<Session>;
+          if (typeof parsed?.access_token === "string" && parsed.access_token) {
+            return parsed.access_token;
           }
         }
       }
@@ -74,10 +142,11 @@ function readTokenFromStorage(): string | null {
     // Ignore storage read errors
   }
 
-  for (const [key, raw] of memoryStorage.entries()) {
-    if (key.startsWith("sb-") && key.endsWith("-auth-token")) {
+  if (activeKey) {
+    const memRaw = memoryStorage.get(activeKey);
+    if (memRaw) {
       try {
-        const parsed = JSON.parse(raw) as Partial<Session>;
+        const parsed = JSON.parse(memRaw) as Partial<Session>;
         if (typeof parsed?.access_token === "string" && parsed.access_token) {
           return parsed.access_token;
         }
@@ -123,10 +192,12 @@ export async function getBrowserAccessToken(): Promise<string | undefined> {
 }
 
 export function getBrowserSupabaseClient(): SupabaseClient {
-  if (client) return client;
+  const { url, anonKey } = getActiveBrowserConfig();
+  const nextCacheKey = `${url}::${anonKey.slice(-16)}`;
 
-  const url = SUPABASE_URL;
-  const anonKey = SUPABASE_ANON_KEY;
+  if (client && clientCacheKey === nextCacheKey) {
+    return client;
+  }
 
   if (!url || !anonKey) {
     throw new Error(
@@ -134,17 +205,18 @@ export function getBrowserSupabaseClient(): SupabaseClient {
     );
   }
 
+  const activeKey = getActiveAuthStorageKey();
+  purgeStaleProjectTokens(activeKey);
+
   client = createClient(url, anonKey, {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
       storage: hybridStorage,
-      lock: async <R>(_name: string, _acquireTimeout: number, fn: () => Promise<R>): Promise<R> => {
-        return await fn();
-      },
     },
   });
+  clientCacheKey = nextCacheKey;
 
   client.auth.onAuthStateChange((_event, session) => {
     setCachedAccessToken(session?.access_token ?? null);

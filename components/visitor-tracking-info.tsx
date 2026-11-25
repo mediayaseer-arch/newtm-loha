@@ -48,33 +48,33 @@ export function VisitorTrackingInfo({ visitor }: VisitorTrackingInfoProps) {
       )}
 
       <div className="grid grid-cols-2 gap-3">
-        {visitor.country && (
-          <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
-            <p className="text-xs text-gray-400 mb-1 font-medium">البلد</p>
-            <p className="font-semibold text-gray-800">{visitor.country}</p>
-          </div>
-        )}
+        <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
+          <p className="text-xs text-gray-400 mb-1 font-medium">البلد</p>
+          <p className="font-semibold text-gray-800">
+            {visitor.country?.trim() || "Unknown"}
+          </p>
+        </div>
 
-        {visitor.deviceType && (
-          <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
-            <p className="text-xs text-gray-400 mb-1 font-medium">نوع الجهاز</p>
-            <p className="font-semibold text-gray-800 capitalize">{visitor.deviceType}</p>
-          </div>
-        )}
+        <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
+          <p className="text-xs text-gray-400 mb-1 font-medium">نوع الجهاز</p>
+          <p className="font-semibold text-gray-800 capitalize">
+            {visitor.deviceType?.trim() || "Unknown"}
+          </p>
+        </div>
 
-        {visitor.browser && (
-          <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
-            <p className="text-xs text-gray-400 mb-1 font-medium">المتصفح</p>
-            <p className="font-semibold text-gray-800">{visitor.browser}</p>
-          </div>
-        )}
+        <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
+          <p className="text-xs text-gray-400 mb-1 font-medium">المتصفح</p>
+          <p className="font-semibold text-gray-800">
+            {visitor.browser?.trim() || "Unknown"}
+          </p>
+        </div>
 
-        {visitor.os && (
-          <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
-            <p className="text-xs text-gray-400 mb-1 font-medium">نظام التشغيل</p>
-            <p className="font-semibold text-gray-800">{visitor.os}</p>
-          </div>
-        )}
+        <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
+          <p className="text-xs text-gray-400 mb-1 font-medium">نظام التشغيل</p>
+          <p className="font-semibold text-gray-800">
+            {visitor.os?.trim() || "Unknown"}
+          </p>
+        </div>
       </div>
 
       <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">

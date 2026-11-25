@@ -3,11 +3,10 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./config";
+import { getSupabasePublicConfig } from "./config";
 
 export async function getAuthSupabaseClient(): Promise<SupabaseClient> {
-  const url = SUPABASE_URL;
-  const anonKey = SUPABASE_ANON_KEY;
+  const { url, anonKey } = getSupabasePublicConfig();
 
   if (!url || !anonKey) {
     throw new Error(

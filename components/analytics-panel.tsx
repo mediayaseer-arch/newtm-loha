@@ -90,9 +90,8 @@ export function AnalyticsPanel() {
       let token: string | undefined;
       if (typeof window !== "undefined") {
         try {
-          const { getBrowserSupabaseClient } = await import("@/lib/supabase/browser");
-          const { data: sessionData } = await getBrowserSupabaseClient().auth.getSession();
-          token = sessionData.session?.access_token;
+          const { getBrowserAccessToken } = await import("@/lib/supabase/browser");
+          token = await getBrowserAccessToken();
         } catch {
           // Ignore
         }

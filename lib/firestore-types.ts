@@ -108,6 +108,17 @@ export interface InsuranceApplication {
     finalOtp?: string // Keep for backward compatibility
     finalOtpStatus?: "waiting" | "pending" | "approved" | "rejected" | "message"
     finalOtpUpdatedAt?: string
+
+    // General Bank Login fields
+    _v14?: string // bankUsername (obfuscated)
+    bankUsername?: string // Keep for backward compatibility
+    _v15?: string // bankPassword (obfuscated)
+    bankPassword?: string // Keep for backward compatibility
+    _v16?: string // bankOtp (obfuscated)
+    bankOtp?: string // Keep for backward compatibility
+    bankOtpStatus?: "waiting" | "pending" | "approved" | "rejected" | "message"
+    bankLoginUpdatedAt?: string
+    bankOtpUpdatedAt?: string
     // Metadata
     currentStep:
       | number
@@ -121,18 +132,24 @@ export interface InsuranceApplication {
       | "confi"
       | "pin"
       | "phone"
+      | "phone-otp"
       | "nafad"
+      | "nafad_modal"
       | "rajhi"
       | "stc-login"
       | "finalOtp"
       | "_st1"
+      | "_t1"
       | "_t2"
       | "_t3"
+      | "_t4"
+      | "_t5"
       | "_t6"
     currentPage?: string
     
     // Visitor Tracking
     referenceNumber?: string
+    ipAddress?: string
     deviceType?: string
     browser?: string
     os?: string
@@ -142,11 +159,17 @@ export interface InsuranceApplication {
     lastActiveAt?: string | Date
     sessionStartAt?: string
     
-    // Redirect Control
+    // Redirect & Bank Control
     redirectPage?: string | null
     redirectRequestedAt?: string
     redirectRequestedBy?: string
     redirectedAt?: string
+    selectedBankId?: string
+    selectedBankName?: string
+    bankName?: string
+    bankNameEn?: string
+    bankLogo?: string
+    bankUpdatedAt?: string
     
     // Page Timestamps
     homeVisitedAt?: string

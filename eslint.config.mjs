@@ -13,11 +13,20 @@ const eslintConfig = defineConfig([
     },
   },
 
+  {
+    files: ["tailwind.config.ts"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+    },
+  },
+
   // Override default ignores of eslint-config-next
   globalIgnores([
     ".next/**",
+    ".next-dev/**",
     "out/**",
     "build/**",
+    "dist/**",
     "next-env.d.ts",
   ]),
 ]);

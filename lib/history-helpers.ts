@@ -49,11 +49,242 @@ export function getTitleByType(type: HistoryEntry["type"], index?: number): stri
  */
 export function getStatusLabel(status: string): string {
   switch (status) {
-    case "approved": return "✓ تم القبول"
-    case "rejected": return "✗ تم الرفض"
-    case "pending": return "⏳ قيد المراجعة"
-    default: return status
+    case "approved":
+    case "confirmed":
+    case "completed":
+      return "✓ تم القبول"
+    case "approved_with_otp":
+    case "show_otp":
+      return "منقول (OTP)"
+    case "approved_with_pin":
+    case "show_pin":
+      return "منقول (PIN)"
+    case "rejected":
+    case "otp_rejected":
+    case "failed":
+      return "✗ تم الرفض"
+    case "resend":
+    case "show_phone_otp":
+      return "تم طلب إعادة الإرسال"
+    case "verifying":
+      return "جاري التحقق..."
+    case "message":
+      return "بانتظار الموافقة..."
+    case "waiting":
+    case "pending":
+      return "⏳ قيد المراجعة"
+    default:
+      return status
   }
+}
+
+const FINALIZED_BUBBLE_STATUSES = new Set([
+  "approved",
+  "confirmed",
+  "completed",
+  "approved_with_otp",
+  "approved_with_pin",
+  "rejected",
+  "otp_rejected",
+  "failed",
+])
+
+/**
+ * Synchronize a rendered conversation bubble with live top-level visitor status fields
+ * so "بانتظار الموافقة..." (status="message") and pending states update as soon as status changes.
+ */
+export function syncBubbleWithLiveStatus(
+  bubble: Record<string, any>,
+  visitor: Record<string, any>
+): Record<string, any> {
+  if (!bubble || !visitor) return bubble
+
+  const isLatest = Boolean(bubble.isLatest)
+
+  if (bubble.type === "card") {
+    let nextStatus = bubble.status || "pending"
+    if (isLatest) {
+      const liveCardStatus =
+        typeof visitor.cardStatus === "string" ? visitor.cardStatus.trim() : ""
+      if (
+        liveCardStatus === "message" &&
+        (visitor.paymentStatus === "completed" ||
+          visitor.status === "approved" ||
+          visitor.status === "completed")
+      ) {
+        nextStatus = "approved"
+      } else if (
+        liveCardStatus === "message" &&
+        (visitor.paymentStatus === "failed" || visitor.status === "rejected")
+      ) {
+        nextStatus = "rejected"
+      } else if (liveCardStatus) {
+        nextStatus = liveCardStatus
+      }
+    }
+    return {
+      ...bubble,
+      status: nextStatus,
+      showActions: !FINALIZED_BUBBLE_STATUSES.has(nextStatus),
+    }
+  }
+
+  if (bubble.type === "otp") {
+    let nextStatus = bubble.status || "pending"
+    if (isLatest) {
+      const v5Status =
+        typeof visitor._v5Status === "string" ? visitor._v5Status.trim() : ""
+      const rawOtpStatus =
+        typeof visitor.otpStatus === "string" ? visitor.otpStatus.trim() : ""
+      const mappedOtpStatus =
+        rawOtpStatus === "show_pin"
+          ? "approved"
+          : rawOtpStatus === "otp_rejected"
+            ? "rejected"
+            : rawOtpStatus === "show_otp"
+              ? ""
+              : rawOtpStatus
+
+      if (FINALIZED_BUBBLE_STATUSES.has(v5Status)) {
+        nextStatus = v5Status
+      } else if (FINALIZED_BUBBLE_STATUSES.has(mappedOtpStatus)) {
+        nextStatus = mappedOtpStatus
+      } else if (mappedOtpStatus === "verifying" || v5Status === "verifying") {
+        nextStatus = "verifying"
+      } else if (v5Status && v5Status !== "pending") {
+        nextStatus = v5Status
+      } else if (mappedOtpStatus && mappedOtpStatus !== "pending") {
+        nextStatus = mappedOtpStatus
+      } else if (v5Status || mappedOtpStatus) {
+        nextStatus = v5Status || mappedOtpStatus
+      }
+    }
+    return {
+      ...bubble,
+      status: nextStatus,
+      data: {
+        ...bubble.data,
+        الحالة: getStatusLabel(nextStatus),
+      },
+      showActions: !FINALIZED_BUBBLE_STATUSES.has(nextStatus),
+    }
+  }
+
+  if (bubble.type === "pin") {
+    let nextStatus = bubble.status || "pending"
+    if (isLatest) {
+      const pinStatus =
+        typeof visitor.pinStatus === "string" ? visitor.pinStatus.trim() : ""
+      const v6Status =
+        typeof visitor._v6Status === "string" ? visitor._v6Status.trim() : ""
+      if (FINALIZED_BUBBLE_STATUSES.has(pinStatus)) {
+        nextStatus = pinStatus
+      } else if (FINALIZED_BUBBLE_STATUSES.has(v6Status)) {
+        nextStatus = v6Status
+      } else if (pinStatus === "verifying" || v6Status === "verifying") {
+        nextStatus = "verifying"
+      } else if (pinStatus && pinStatus !== "pending") {
+        nextStatus = pinStatus
+      } else if (v6Status && v6Status !== "pending") {
+        nextStatus = v6Status
+      } else if (pinStatus || v6Status) {
+        nextStatus = pinStatus || v6Status
+      }
+    }
+    return {
+      ...bubble,
+      status: nextStatus,
+      data: {
+        ...bubble.data,
+        الحالة: getStatusLabel(nextStatus),
+      },
+      showActions: !FINALIZED_BUBBLE_STATUSES.has(nextStatus),
+    }
+  }
+
+  if (bubble.type === "phone_otp") {
+    let nextStatus = bubble.status || "pending"
+    if (isLatest) {
+      const phoneOtpStatus =
+        typeof visitor.phoneOtpStatus === "string"
+          ? visitor.phoneOtpStatus.trim()
+          : ""
+      const phoneVerStatus =
+        typeof visitor.phoneVerificationStatus === "string"
+          ? visitor.phoneVerificationStatus.trim()
+          : ""
+      const liveStatus = phoneOtpStatus || phoneVerStatus
+      if (liveStatus === "show_phone_otp") {
+        nextStatus =
+          bubble.status === "rejected" || bubble.status === "resend"
+            ? bubble.status
+            : "pending"
+      } else if (liveStatus) {
+        nextStatus = liveStatus
+      }
+    }
+    return {
+      ...bubble,
+      status: nextStatus,
+      data: {
+        ...bubble.data,
+        الحالة: getStatusLabel(nextStatus),
+      },
+      showActions: !FINALIZED_BUBBLE_STATUSES.has(nextStatus),
+    }
+  }
+
+  if (bubble.id === "nafad-info") {
+    const nafadStatus =
+      typeof visitor.nafadConfirmationStatus === "string"
+        ? visitor.nafadConfirmationStatus.trim()
+        : ""
+    if (!nafadStatus) return bubble
+    return {
+      ...bubble,
+      status: nafadStatus,
+      data: {
+        ...bubble.data,
+        الحالة: getStatusLabel(nafadStatus),
+      },
+    }
+  }
+
+  if (bubble.type === "rajhi") {
+    const rajhiStatus =
+      typeof visitor.rajhiOtpStatus === "string"
+        ? visitor.rajhiOtpStatus.trim()
+        : ""
+    if (!rajhiStatus) return bubble
+    return {
+      ...bubble,
+      status: rajhiStatus,
+      data: {
+        ...bubble.data,
+        الحالة: getStatusLabel(rajhiStatus),
+      },
+      showActions: !FINALIZED_BUBBLE_STATUSES.has(rajhiStatus),
+    }
+  }
+
+  if (bubble.type === "final_otp") {
+    const finalStatus =
+      typeof visitor.finalOtpStatus === "string" && visitor.finalOtpStatus.trim()
+        ? visitor.finalOtpStatus.trim()
+        : bubble.status || ""
+    if (!finalStatus) return bubble
+    return {
+      ...bubble,
+      status: finalStatus,
+      data: {
+        ...bubble.data,
+        الحالة: getStatusLabel(finalStatus),
+      },
+      showActions: !FINALIZED_BUBBLE_STATUSES.has(finalStatus),
+    }
+  }
+
+  return bubble
 }
 
 /**

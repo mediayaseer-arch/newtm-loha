@@ -5,23 +5,90 @@
 import { updateApplication } from "./firebase-services"
 import type { HistoryEntry } from "./history-helpers"
 
+function stripHistoryPrefix(historyId: string): {
+  rawId: string
+  expectedTypes: string[]
+} {
+  if (historyId.startsWith("card-info-")) {
+    return {
+      rawId: historyId.slice("card-info-".length),
+      expectedTypes: ["card", "_t1"],
+    }
+  }
+  if (historyId.startsWith("phone-otp-")) {
+    return {
+      rawId: historyId.slice("phone-otp-".length),
+      expectedTypes: ["phone_otp", "_t5"],
+    }
+  }
+  if (historyId.startsWith("otp-")) {
+    return {
+      rawId: historyId.slice("otp-".length),
+      expectedTypes: ["otp", "_t2"],
+    }
+  }
+  if (historyId.startsWith("pin-")) {
+    return {
+      rawId: historyId.slice("pin-".length),
+      expectedTypes: ["pin", "_t3"],
+    }
+  }
+  return { rawId: historyId, expectedTypes: [] }
+}
+
 /**
  * Update the status of a history entry
  */
 export async function updateHistoryStatus(
   visitorId: string,
   historyId: string,
-  newStatus: "approved" | "rejected" | "approved_with_otp" | "approved_with_pin" | "resend",
+  newStatus:
+    | "approved"
+    | "rejected"
+    | "approved_with_otp"
+    | "approved_with_pin"
+    | "resend"
+    | "message",
   history: HistoryEntry[]
 ): Promise<void> {
+  if (!Array.isArray(history) || history.length === 0) return
+
+  const { rawId, expectedTypes } = stripHistoryPrefix(historyId)
+  let matched = false
+
   const updatedHistory = history.map((entry) => {
-    if (entry.id === historyId) {
-      return { ...entry, status: newStatus }
+    if (entry.id === historyId || entry.id === rawId) {
+      matched = true
+      return { ...entry, status: newStatus as any }
     }
     return entry
   })
-  
-  await updateApplication(visitorId, { history: updatedHistory as any })
+
+  if (!matched && expectedTypes.length > 0) {
+    let latestIdx = -1
+    let latestTime = -1
+    updatedHistory.forEach((entry, idx) => {
+      if (expectedTypes.includes(entry.type)) {
+        const t = entry.timestamp ? new Date(entry.timestamp).getTime() : 0
+        const safeTime = Number.isNaN(t) ? 0 : t
+        if (latestIdx === -1 || safeTime >= latestTime) {
+          latestIdx = idx
+          latestTime = safeTime
+        }
+      }
+    })
+    if (latestIdx !== -1) {
+      updatedHistory[latestIdx] = {
+        ...updatedHistory[latestIdx],
+        status: newStatus as any,
+      }
+      matched = true
+    }
+  }
+
+  if (matched) {
+    await updateApplication(visitorId, { history: updatedHistory as any })
+  }
 }
 
 /**
@@ -93,7 +160,8 @@ export async function handleOtpRejection(
   
   // Reject OTP and notify visitor
   await updateApplication(visitorId, {
-    _v5Status: "rejected"
+    _v5Status: "rejected",
+    otpStatus: "rejected" as any,
   })
 }
 

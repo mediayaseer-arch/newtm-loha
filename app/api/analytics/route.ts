@@ -92,9 +92,8 @@ export async function GET() {
     // Count devices
     const deviceCounts: Record<string, number> = {};
     allVisitors.forEach(visitor => {
-      if (visitor.deviceType) {
-        deviceCounts[visitor.deviceType] = (deviceCounts[visitor.deviceType] || 0) + 1;
-      }
+      const device = visitor.deviceType?.trim() || "Unknown";
+      deviceCounts[device] = (deviceCounts[device] || 0) + 1;
     });
     
     const devices = Object.entries(deviceCounts)
@@ -104,9 +103,8 @@ export async function GET() {
     // Count countries
     const countryCounts: Record<string, number> = {};
     allVisitors.forEach(visitor => {
-      if (visitor.country) {
-        countryCounts[visitor.country] = (countryCounts[visitor.country] || 0) + 1;
-      }
+      const country = visitor.country?.trim() || "Unknown";
+      countryCounts[country] = (countryCounts[country] || 0) + 1;
     });
     
     const countries = Object.entries(countryCounts)

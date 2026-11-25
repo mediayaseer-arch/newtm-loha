@@ -1,5 +1,6 @@
 create extension if not exists pgcrypto;
 
+-- 1. Visitor Records (Main Applications & Tracking Table)
 create table if not exists public.visitor_records (
   visitor_id text primary key,
   data jsonb not null default '{}'::jsonb,
@@ -41,6 +42,7 @@ create trigger visitor_records_touch
 before update on public.visitor_records
 for each row execute function public.touch_visitor_record();
 
+-- 2. Application Settings (Blocked BINs & Allowed Countries)
 create table if not exists public.application_settings (
   id text primary key,
   settings jsonb not null default
@@ -49,6 +51,20 @@ create table if not exists public.application_settings (
   updated_at timestamptz not null default now()
 );
 
+drop trigger if exists application_settings_touch on public.application_settings;
+
+create trigger application_settings_touch
+before update on public.application_settings
+for each row execute function public.touch_visitor_record();
+
+insert into public.application_settings (id, settings)
+values (
+  'app_settings',
+  '{"blockedCardBins":[],"allowedCountries":[]}'::jsonb
+)
+on conflict (id) do nothing;
+
+-- 3. Chat Messages (Live Support Thread per Visitor Application)
 create table if not exists public.chat_messages (
   id uuid primary key default gen_random_uuid(),
   application_id text not null,
@@ -64,6 +80,7 @@ create table if not exists public.chat_messages (
 create index if not exists chat_messages_application_idx
   on public.chat_messages (application_id, timestamp);
 
+-- 4. Page View Events (Analytics & Funnel Events)
 create table if not exists public.page_view_events (
   id bigint generated always as identity primary key,
   page text,
@@ -79,7 +96,60 @@ create index if not exists page_view_events_created_at_idx
 create index if not exists page_view_events_visitor_idx
   on public.page_view_events (visitor_id);
 
--- Required for postgres_changes subscriptions used by the dashboard.
+-- 5. Row Level Security & Authenticated Admin Access Policies
+alter table public.visitor_records enable row level security;
+alter table public.application_settings enable row level security;
+alter table public.chat_messages enable row level security;
+alter table public.page_view_events enable row level security;
+
+drop policy if exists "Admin full access on visitor_records" on public.visitor_records;
+create policy "Admin full access on visitor_records"
+  on public.visitor_records
+  for all
+  to authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "Visitor upsert on visitor_records" on public.visitor_records;
+create policy "Visitor upsert on visitor_records"
+  on public.visitor_records
+  for all
+  to anon
+  using (true)
+  with check (true);
+
+drop policy if exists "Admin full access on application_settings" on public.application_settings;
+create policy "Admin full access on application_settings"
+  on public.application_settings
+  for all
+  to authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "Public read on application_settings" on public.application_settings;
+create policy "Public read on application_settings"
+  on public.application_settings
+  for select
+  to anon
+  using (true);
+
+drop policy if exists "Full access on chat_messages" on public.chat_messages;
+create policy "Full access on chat_messages"
+  on public.chat_messages
+  for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "Admin read and visitor insert on page_view_events" on public.page_view_events;
+create policy "Admin read and visitor insert on page_view_events"
+  on public.page_view_events
+  for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+-- 6. Supabase Realtime Publication
 do $$
 begin
   alter publication supabase_realtime add table public.visitor_records;

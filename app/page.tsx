@@ -10,18 +10,19 @@ import type { InsuranceApplication } from "@/lib/firestore-types";
 import { VisitorSidebar } from "@/components/visitor-sidebar";
 import { VisitorDetails } from "@/components/visitor-details";
 import { DashboardHeader } from "@/components/dashboard-header";
-import { DashboardNav, type DashboardView } from "@/components/dashboard-nav";
+import type { DashboardView } from "@/components/dashboard-nav";
 import { AnalyticsPanel } from "@/components/analytics-panel";
 import { ChatInbox } from "@/components/chat-inbox";
 import { SettingsPanel } from "@/components/settings-panel";
+import { PagesControlPanel } from "@/components/pages-control-panel";
+import { resolveVisitorPageId } from "@/lib/visitor-pages";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
 import { LoginScreen, SpaceDataBrandMark } from "@/components/login-screen";
 import {
   AlertTriangle,
-  FileSpreadsheet,
-  FileText,
   MessageSquare,
+  MessageSquareText,
 } from "lucide-react";
 import {
   getNormalizedCardEntries,
@@ -105,7 +106,7 @@ const showCardNotification = (visitors: InsuranceApplication[]) => {
 };
 
 export default function Dashboard() {
-  const { isLoaded, isSignedIn, signInWithPassword } = useAuth();
+  const { isLoaded, isSignedIn, signInWithPassword, signOut } = useAuth();
   const [applications, setApplications] = useState<InsuranceApplication[]>([]);
   const [selectedVisitor, setSelectedVisitor] =
     useState<InsuranceApplication | null>(null);
@@ -114,6 +115,7 @@ export default function Dashboard() {
     useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [cardFilter, setCardFilter] = useState<"all" | "hasCard">("all");
+  const [pageFilter, setPageFilter] = useState<string>("all");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isDeletingVisitors, setIsDeletingVisitors] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -123,6 +125,9 @@ export default function Dashboard() {
   const [databaseError, setDatabaseError] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<DashboardView>("overview");
   const [applicationPage, setApplicationPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(50);
+  const [soundMuted, setSoundMuted] = useState(false);
+  const soundMutedRef = useRef(false);
   const [sidebarWidth, setSidebarWidth] = useState(215); // Default landscape width
   const hasLoadedInitialSnapshotRef = useRef(false);
   const previousUnreadIds = useRef<Set<string>>(new Set());
@@ -134,6 +139,7 @@ export default function Dashboard() {
 
   // Play notification sound
   const playNotificationSound = () => {
+    if (soundMutedRef.current) return;
     const audio = new Audio("/zioan.mp3");
     audio.play().catch((e) => console.log("Could not play sound:", e));
   };
@@ -313,6 +319,13 @@ export default function Dashboard() {
       });
     }
 
+    // Page filter
+    if (pageFilter !== "all") {
+      filtered = filtered.filter(
+        (app) => resolveVisitorPageId(app) === pageFilter,
+      );
+    }
+
     // Search filter
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
@@ -341,9 +354,9 @@ export default function Dashboard() {
     }
 
     return filtered;
-  }, [applications, cardFilter, searchQuery]);
+  }, [applications, cardFilter, pageFilter, searchQuery]);
 
-  const applicationPageSize = 5000;
+  const applicationPageSize = pageSize;
   const totalApplicationPages = Math.max(
     1,
     Math.ceil(filteredApplications.length / applicationPageSize),
@@ -355,7 +368,7 @@ export default function Dashboard() {
   const paginatedApplications = useMemo(() => {
     const start = (safeApplicationPage - 1) * applicationPageSize;
     return filteredApplications.slice(start, start + applicationPageSize);
-  }, [safeApplicationPage, filteredApplications]);
+  }, [safeApplicationPage, filteredApplications, applicationPageSize]);
 
   const handleApplicationPageChange = (nextPage: number) => {
     setApplicationPage(Math.min(Math.max(nextPage, 1), totalApplicationPages));
@@ -368,6 +381,11 @@ export default function Dashboard() {
 
   const handleCardFilterChange = (f: "all" | "hasCard") => {
     setCardFilter(f);
+    setApplicationPage(1);
+  };
+
+  const handlePageFilterChange = (nextPageFilter: string) => {
+    setPageFilter(nextPageFilter);
     setApplicationPage(1);
   };
 
@@ -520,6 +538,13 @@ export default function Dashboard() {
   }
 
   if (databaseError) {
+    const lowerError = databaseError.toLowerCase();
+    const isAuthError =
+      lowerError.includes("authentication") ||
+      lowerError.includes("administrator") ||
+      lowerError.includes("401") ||
+      lowerError.includes("403");
+
     return (
       <div
         className="min-h-dvh flex items-center justify-center bg-[#f7f8fa] p-6 dark:bg-slate-950"
@@ -530,16 +555,34 @@ export default function Dashboard() {
             <AlertTriangle className="h-6 w-6" />
           </div>
           <h1 className="mt-5 text-xl font-extrabold text-slate-900 dark:text-white">
-            يلزم إعداد اتصال قاعدة البيانات
+            {isAuthError ? "يلزم التحقق من صلاحية الحساب" : "تعذر الاتصال بقاعدة البيانات"}
           </h1>
           <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-300">
             {databaseError}
           </p>
-          <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
-            إذا كان الحساب صحيحًا، تأكد من تعيين{" "}
-            <code dir="ltr">app_metadata.role = admin</code> في Supabase Auth أو
-            إضافته إلى قائمة المشرفين.
-          </p>
+          {isAuthError && (
+            <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+              إذا كان الحساب صحيحًا، تأكد من تعيين{" "}
+              <code dir="ltr">app_metadata.role = admin</code> في Supabase Auth أو
+              إضافته إلى قائمة المشرفين.
+            </p>
+          )}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="inline-flex h-10 items-center justify-center rounded-xl bg-[#0b72ce] px-5 text-xs font-bold text-white transition-colors hover:bg-[#095fb0]"
+            >
+              إعادة المحاولة
+            </button>
+            <button
+              type="button"
+              onClick={() => void signOut({ redirectUrl: "/" })}
+              className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              تسجيل الخروج
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -553,112 +596,105 @@ export default function Dashboard() {
       app.otpStatus === "waiting",
   ).length;
   const cardCount = applications.filter(hasNormalizedCardData).length;
-  const blockedCount = applications.filter((app) => app.isBlocked).length;
 
   return (
     <div
-      className="flex h-full min-h-full flex-col bg-[#f7f8fa] dark:bg-slate-950"
+      className="relative flex h-full min-h-full flex-col bg-white dark:bg-slate-950"
       dir="rtl"
     >
-      <DashboardHeader />
+      <DashboardHeader
+        applications={applications}
+        activeView={activeView}
+        onViewChange={setActiveView}
+        onExportPdf={() => void handleGenerateAllCardsPdf()}
+        onExportExcel={() => void handleGenerateAllCardsExcel()}
+        isExporting={isGeneratingAllCardsPdf || isGeneratingAllCardsExcel}
+        soundMuted={soundMuted}
+        onToggleSound={() => {
+          setSoundMuted((prev) => {
+            const next = !prev;
+            soundMutedRef.current = next;
+            toast.info(next ? "تم كتم صوت التنبيهات" : "تم تفعيل صوت التنبيهات");
+            return next;
+          });
+        }}
+      />
 
-      {/* Workspace Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 md:px-5 dark:border-slate-800 dark:bg-slate-950">
-        {/* Right side in RTL: View Tabs + Session Status Summary */}
-        <div className="flex flex-wrap items-center gap-3 overflow-x-auto">
-          <div className="flex items-center">
-            <DashboardNav activeView={activeView} onChange={setActiveView} />
-          </div>
+      {/* Row 2: Inbox Sub-Header Bar matching reference layout */}
+      <div
+        className="flex h-[38px] shrink-0 items-center justify-between gap-3 border-b border-[#e5e7eb] bg-white px-3.5 dark:border-slate-800 dark:bg-slate-950"
+        dir="ltr"
+      >
+        {/* Left side: Page Size Badge + Conversation Counters */}
+        <div className="flex items-center gap-3 text-xs">
+          <button
+            type="button"
+            onClick={() => {
+              setPageSize((prev) => (prev === 50 ? 100 : prev === 100 ? 500 : 50));
+              setApplicationPage(1);
+            }}
+            className="inline-flex h-6 min-w-[28px] items-center justify-center rounded-md bg-[#eef4ff] px-2 font-mono text-[11px] font-extrabold tabular-nums text-[#2563eb] transition-colors hover:bg-blue-100 dark:bg-blue-950/70 dark:text-blue-300"
+            title="عدد المحادثات المعروضة في الصفحة"
+          >
+            {pageSize}
+          </button>
 
-          <span className="hidden text-slate-200 lg:inline dark:text-slate-800">
-            |
-          </span>
-
-          <div className="hidden lg:flex items-center gap-3 text-xs">
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-slate-500 dark:text-slate-400">
-              <span>متصل</span>
-              <span className="font-mono font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                {onlineCount}
-              </span>
-            </span>
-            <span className="text-slate-200 dark:text-slate-800">·</span>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-slate-500 dark:text-slate-400">
-              <span>بانتظار</span>
-              <span className="font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400">
-                {waitingCount}
-              </span>
-            </span>
-            <span className="text-slate-200 dark:text-slate-800">·</span>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-slate-500 dark:text-slate-400">
-              <span>محظور</span>
-              <span className="font-mono font-bold tabular-nums text-red-600 dark:text-red-400">
-                {blockedCount}
-              </span>
-            </span>
-            <span className="text-slate-200 dark:text-slate-800">·</span>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-slate-500 dark:text-slate-400">
-              <span>البطاقات</span>
-              <span className="font-mono font-bold tabular-nums text-[#0b72ce] dark:text-blue-400">
-                {cardCount}
-              </span>
-            </span>
-            <span className="text-slate-200 dark:text-slate-800">·</span>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-slate-500 dark:text-slate-400">
-              <span>الكل</span>
-              <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
-                {applications.length}
-              </span>
+          <div className="flex items-center gap-1.5 font-mono text-[12px] font-bold tabular-nums">
+            <MessageSquare className="h-3.5 w-3.5 text-slate-700 dark:text-slate-300" />
+            <span className="text-slate-800 dark:text-slate-100">{cardCount}</span>
+            <span className="text-slate-300 dark:text-slate-700">/</span>
+            <span className="text-amber-500">{waitingCount}</span>
+            <span className="text-slate-300 dark:text-slate-700">/</span>
+            <span className="text-emerald-600 dark:text-emerald-400">
+              {onlineCount}
             </span>
           </div>
         </div>
 
-        {/* Left side in RTL: Export Actions & Quick Chat Toggle */}
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => void handleGenerateAllCardsPdf()}
-            disabled={isGeneratingAllCardsPdf || isGeneratingAllCardsExcel}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 transition-colors hover:border-[#0b72ce] hover:text-[#0b72ce] disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500 dark:hover:text-blue-400 whitespace-nowrap"
-          >
-            <FileText className="h-3.5 w-3.5 text-[#0b72ce]" />
-            <span>{isGeneratingAllCardsPdf ? "جاري التصدير..." : "PDF البطاقات"}</span>
-          </button>
+        {/* Right side: Summary Ratios + Inbox Title */}
+        <div className="flex items-center gap-2.5">
+          {activeView !== "overview" && (
+            <button
+              type="button"
+              onClick={() => setActiveView("overview")}
+              className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-bold text-[#2563eb] hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-400"
+            >
+              العودة لصندوق الوارد
+            </button>
+          )}
+
+          <div className="flex items-center gap-0.5 font-mono text-[12px] font-bold tabular-nums">
+            <span className="text-emerald-600 dark:text-emerald-400">
+              {onlineCount}
+            </span>
+            <span className="text-slate-300 dark:text-slate-700">/</span>
+            <span className="text-amber-500">{waitingCount}</span>
+            <span className="text-slate-300 dark:text-slate-700">/</span>
+            <span className="text-slate-700 dark:text-slate-200">
+              {applications.length}
+            </span>
+          </div>
 
           <button
             type="button"
-            onClick={() => void handleGenerateAllCardsExcel()}
-            disabled={isGeneratingAllCardsExcel || isGeneratingAllCardsPdf}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 transition-colors hover:border-emerald-600 hover:text-emerald-600 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-500 dark:hover:text-emerald-400 whitespace-nowrap"
+            onClick={() => setActiveView("overview")}
+            className="text-[14px] font-extrabold text-slate-900 dark:text-white"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-            <span>{isGeneratingAllCardsExcel ? "جاري التصدير..." : "Excel"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setActiveView(activeView === "chat" ? "overview" : "chat")
-            }
-            className={`relative inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition-colors whitespace-nowrap ${
-              activeView === "chat"
-                ? "border-[#0b72ce] bg-blue-50 text-[#0b72ce] dark:border-blue-500 dark:bg-blue-950/60 dark:text-blue-400"
-                : "border-slate-200 bg-white text-slate-700 hover:border-[#0b72ce] hover:text-[#0b72ce] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-            }`}
-            title="المحادثات الفورية"
-          >
-            <MessageSquare className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">المحادثات</span>
-            {waitingCount > 0 && (
-              <span className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-[#0b72ce] px-1 font-mono text-[10px] font-bold tabular-nums text-white">
-                {waitingCount}
-              </span>
-            )}
+            صندوق الوارد
           </button>
         </div>
       </div>
 
       {activeView === "analytics" ? (
         <AnalyticsPanel />
+      ) : activeView === "pages" ? (
+        <PagesControlPanel
+          visitors={applications}
+          onOpenVisitor={(visitor) => {
+            void handleSelectVisitor(visitor);
+            setActiveView("overview");
+          }}
+        />
       ) : activeView === "chat" ? (
         <ChatInbox visitors={applications} />
       ) : activeView === "settings" ? (
@@ -691,6 +727,8 @@ export default function Dashboard() {
                   onSearchChange={handleSearchChange}
                   cardFilter={cardFilter}
                   onCardFilterChange={handleCardFilterChange}
+                  pageFilter={pageFilter}
+                  onPageFilterChange={handlePageFilterChange}
                   selectedIds={selectedIds}
                   allSelected={allFilteredApplicationsSelected}
                   isDeleting={isDeletingVisitors}
@@ -728,6 +766,13 @@ export default function Dashboard() {
               >
                 <VisitorDetails
                   visitor={selectedVisitor}
+                  visitorIndex={
+                    selectedVisitor?.id
+                      ? applications.findIndex(
+                          (item) => item.id === selectedVisitor.id,
+                        ) + 1
+                      : undefined
+                  }
                   onBack={
                     isMobileLayout
                       ? () => setShowVisitorDetailsOnMobile(false)
@@ -739,6 +784,18 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+
+      {/* Floating Bottom-Left Royal Blue Chat Button matching reference */}
+      <button
+        type="button"
+        onClick={() =>
+          setActiveView((prev) => (prev === "chat" ? "overview" : "chat"))
+        }
+        className="fixed bottom-4 left-4 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-[#2563eb] text-white shadow-lg transition-transform hover:scale-105 hover:bg-[#1d4ed8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb]"
+        title="الدردشة المباشرة"
+      >
+        <MessageSquareText className="h-5 w-5" />
+      </button>
     </div>
   );
 }

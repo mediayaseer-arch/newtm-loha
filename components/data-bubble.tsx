@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode, useEffect, useRef, useState } from "react";
+import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { useBinData } from "./bin-info";
 
@@ -133,12 +134,31 @@ export function DataBubble({
 
   const getStatusBadge = () => {
     if (!status) return null;
+    const normalized = String(status).trim();
+    if (!normalized) return null;
+
     const badges: Record<string, { text: string; className: string }> = {
       pending: {
         text: "قيد المراجعة",
         className: "text-amber-600 dark:text-amber-400",
       },
+      waiting: {
+        text: "قيد المراجعة",
+        className: "text-amber-600 dark:text-amber-400",
+      },
+      verifying: {
+        text: "جاري التحقق...",
+        className: "text-[#2563eb] dark:text-blue-400",
+      },
       approved: {
+        text: "مقبول ✓",
+        className: "text-emerald-600 dark:text-emerald-400",
+      },
+      confirmed: {
+        text: "مقبول ✓",
+        className: "text-emerald-600 dark:text-emerald-400",
+      },
+      completed: {
         text: "مقبول ✓",
         className: "text-emerald-600 dark:text-emerald-400",
       },
@@ -146,7 +166,19 @@ export function DataBubble({
         text: "مرفوض ✗",
         className: "text-red-600 dark:text-red-400",
       },
+      otp_rejected: {
+        text: "مرفوض ✗",
+        className: "text-red-600 dark:text-red-400",
+      },
+      failed: {
+        text: "مرفوض ✗",
+        className: "text-red-600 dark:text-red-400",
+      },
       approved_with_otp: {
+        text: "منقول (OTP)",
+        className: "text-[#0b72ce] dark:text-blue-400 underline",
+      },
+      show_otp: {
         text: "منقول (OTP)",
         className: "text-[#0b72ce] dark:text-blue-400 underline",
       },
@@ -154,18 +186,26 @@ export function DataBubble({
         text: "منقول (PIN)",
         className: "text-[#0b72ce] dark:text-blue-400 underline",
       },
+      show_pin: {
+        text: "منقول (PIN)",
+        className: "text-[#0b72ce] dark:text-blue-400 underline",
+      },
       resend: {
+        text: "تم طلب إعادة الإرسال",
+        className: "text-orange-600 dark:text-orange-400",
+      },
+      show_phone_otp: {
         text: "تم طلب إعادة الإرسال",
         className: "text-orange-600 dark:text-orange-400",
       },
       message: {
         text: "بانتظار الموافقة...",
-        className: "text-amber-600 dark:text-amber-400 animate-pulse",
+        className: "text-amber-600 dark:text-amber-400",
       },
     };
-    const badge = badges[status] || {
-      text: "منقول",
-      className: "text-[#0b72ce] dark:text-blue-400 underline",
+    const badge = badges[normalized] || {
+      text: normalized,
+      className: "text-[#0b72ce] dark:text-blue-400",
     };
     return (
       <span className={`text-[11px] font-bold ${badge.className}`}>
@@ -361,16 +401,19 @@ export function DataBubble({
   }
 
   return (
-    <div className="w-full rounded-xl bg-[#f2f3f5] p-4 shadow-sm border border-gray-200/70 dark:bg-slate-900 dark:border-slate-800">
-      <div className="mb-3 flex items-center justify-between">
-        <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
+    <div className="w-full rounded-xl bg-[#f3f4f6] px-4 py-3.5 dark:border dark:border-slate-800 dark:bg-slate-900">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <span className="text-[13.5px] font-bold text-slate-800 dark:text-slate-100">
           {title}
         </span>
-        {isLatest && (
-          <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-[#0b72ce] dark:bg-blue-950 dark:text-blue-300">
-            الأحدث
-          </span>
-        )}
+        <div className="flex items-center gap-1.5">
+          {isLatest && status === "pending" && (
+            <span className="text-[10px] font-bold text-[#2563eb] dark:text-blue-400">
+              جديد
+            </span>
+          )}
+          <MoreHorizontal className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+        </div>
       </div>
 
       {isPinOrOtp && digitValue && !digitValue.includes("انتظار") ? (

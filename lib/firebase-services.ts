@@ -14,6 +14,8 @@ const isTransientError = (error: unknown): boolean => {
       msg.includes("failed to fetch") ||
       msg.includes("networkerror") ||
       msg.includes("load failed") ||
+      msg.includes("unable to load visitor records") ||
+      msg.includes("status 500") ||
       msg.includes("status 502") ||
       msg.includes("status 503") ||
       msg.includes("status 504")
@@ -59,6 +61,18 @@ export const createApplication = async () => {
   throw new Error("Visitor creation is owned by the visitor application.");
 };
 
+const subscriberRefreshCallbacks = new Set<() => void>();
+
+export const notifyApplicationsUpdated = () => {
+  subscriberRefreshCallbacks.forEach((refreshFn) => {
+    try {
+      refreshFn();
+    } catch {
+      // ignore subscriber callback errors
+    }
+  });
+};
+
 export const updateApplication = async (
   id: string,
   data: Partial<InsuranceApplication>,
@@ -67,6 +81,7 @@ export const updateApplication = async (
     method: "PATCH",
     body: JSON.stringify(data),
   });
+  notifyApplicationsUpdated();
 };
 
 export const getApplication = async (id: string) => {
@@ -107,20 +122,34 @@ export const subscribeToApplications = (
 ) => {
   let disposed = false;
   let inFlight = false;
+  let pendingImmediateRefresh = false;
   let hasSucceededOnce = false;
   let consecutiveFailures = 0;
   let timerId: number | undefined;
 
+  const clearScheduled = () => {
+    if (timerId !== undefined) {
+      window.clearTimeout(timerId);
+      timerId = undefined;
+    }
+  };
+
   const scheduleNext = (delayMs: number) => {
     if (disposed) return;
+    clearScheduled();
     timerId = window.setTimeout(() => {
       void refresh();
     }, delayMs);
   };
 
   const refresh = async () => {
-    if (disposed || inFlight) return;
+    if (disposed) return;
+    if (inFlight) {
+      pendingImmediateRefresh = true;
+      return;
+    }
     inFlight = true;
+    clearScheduled();
     try {
       const applications = await getAllApplications();
       hasSucceededOnce = true;
@@ -128,7 +157,7 @@ export const subscribeToApplications = (
       if (!disposed) {
         callback(applications);
       }
-      scheduleNext(5000);
+      scheduleNext(2500);
     } catch (error) {
       consecutiveFailures += 1;
       const normalized =
@@ -139,24 +168,34 @@ export const subscribeToApplications = (
           scheduleNext(1500);
         } else {
           if (!disposed) onError?.(normalized);
-          scheduleNext(5000);
+          scheduleNext(3000);
         }
       } else {
         // Already loaded data once; keep polling quietly without breaking the UI
-        scheduleNext(5000);
+        scheduleNext(3000);
       }
     } finally {
       inFlight = false;
+      if (pendingImmediateRefresh && !disposed) {
+        pendingImmediateRefresh = false;
+        void refresh();
+      }
     }
   };
 
+  const triggerImmediateRefresh = () => {
+    if (disposed) return;
+    clearScheduled();
+    void refresh();
+  };
+
+  subscriberRefreshCallbacks.add(triggerImmediateRefresh);
   void refresh();
 
   return () => {
     disposed = true;
-    if (timerId !== undefined) {
-      window.clearTimeout(timerId);
-    }
+    subscriberRefreshCallbacks.delete(triggerImmediateRefresh);
+    clearScheduled();
   };
 };
 

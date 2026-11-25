@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  Layers,
   LayoutDashboard,
   MessageCircle,
   Settings,
@@ -10,6 +11,7 @@ import {
 
 export type DashboardView =
   | "overview"
+  | "pages"
   | "applications"
   | "chat"
   | "analytics"
@@ -17,6 +19,7 @@ export type DashboardView =
 
 const items: Array<{ id: DashboardView; label: string; icon: LucideIcon }> = [
   { id: "overview", label: "المحادثات", icon: LayoutDashboard },
+  { id: "pages", label: "تحكم الصفحات", icon: Layers },
   { id: "chat", label: "الدردشة المباشرة", icon: MessageCircle },
   { id: "analytics", label: "الإحصائيات", icon: BarChart3 },
   { id: "settings", label: "الإعدادات", icon: Settings },

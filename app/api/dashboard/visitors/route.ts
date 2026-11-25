@@ -84,7 +84,22 @@ export async function GET(request: NextRequest) {
       return authorizationResponse(error);
     }
     console.error("Visitor listing failed:", error);
-    return NextResponse.json({ error: "Unable to load visitor records" }, { status: 500 });
+    const rawMsg =
+      error && typeof error === "object" && "message" in error
+        ? String((error as { message?: unknown }).message || "")
+        : "";
+    const lower = rawMsg.toLowerCase();
+
+    let message = "تعذر تحميل سجلات الزوار من قاعدة البيانات.";
+    if (lower.includes("invalid api key") || lower.includes("not configured")) {
+      message =
+        "مفتاح الاتصال بقاعدة البيانات (SUPABASE_SERVICE_ROLE_KEY) غير متطابق مع رابط المشروع.";
+    } else if (lower.includes("permission denied") || lower.includes("row-level security")) {
+      message =
+        "صلاحيات الوصول لجدول الزوار مقيدة (RLS). يرجى التحقق من مفتاح SUPABASE_SERVICE_ROLE_KEY.";
+    }
+
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 

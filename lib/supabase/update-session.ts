@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./config";
+import { getSupabasePublicConfig } from "./config";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -19,8 +19,7 @@ export async function updateSession(request: NextRequest) {
     return { response: supabaseResponse, user: null };
   }
 
-  const url = SUPABASE_URL;
-  const anonKey = SUPABASE_ANON_KEY;
+  const { url, anonKey } = getSupabasePublicConfig();
 
   if (!url || !anonKey) {
     return { response: supabaseResponse, user: null };

@@ -1,13 +1,16 @@
 import "server-only";
 
 import { cookies, headers } from "next/headers";
-import type { User } from "@supabase/supabase-js";
+import { createClient, type User } from "@supabase/supabase-js";
 import { getAuthSupabaseClient } from "@/lib/supabase/server";
-import { getServerSupabaseClient } from "@/lib/server/supabase";
 import {
-  ADMIN_EMAILS_DEFAULT,
-  ADMIN_USER_IDS_DEFAULT,
-} from "@/lib/supabase/config";
+  getAdminEmailsDefault,
+  getAdminUserIdsDefault,
+  getServerSupabaseClient,
+  hasServiceRoleSupabaseConfig,
+  resilientFetch,
+} from "@/lib/server/supabase";
+import { getSupabasePublicConfig } from "@/lib/supabase/config";
 
 export class AuthorizationError extends Error {
   constructor(
@@ -27,37 +30,6 @@ type CachedUserEntry = {
 const verifiedTokenCache = new Map<string, CachedUserEntry>();
 const TOKEN_CACHE_TTL_MS = 5 * 60 * 1000;
 
-function decodeJwtUserFallback(token: string): User | null {
-  try {
-    const parts = token.split(".");
-    if (parts.length !== 3) return null;
-    const payloadJson = Buffer.from(parts[1], "base64url").toString("utf8");
-    const payload = JSON.parse(payloadJson) as Record<string, unknown>;
-    const sub = typeof payload.sub === "string" ? payload.sub : "";
-    const exp = typeof payload.exp === "number" ? payload.exp : 0;
-    if (!sub || (exp > 0 && exp * 1000 < Date.now())) {
-      return null;
-    }
-
-    return {
-      id: sub,
-      email: typeof payload.email === "string" ? payload.email : undefined,
-      app_metadata:
-        payload.app_metadata && typeof payload.app_metadata === "object"
-          ? (payload.app_metadata as Record<string, unknown>)
-          : {},
-      user_metadata:
-        payload.user_metadata && typeof payload.user_metadata === "object"
-          ? (payload.user_metadata as Record<string, unknown>)
-          : {},
-      aud: typeof payload.aud === "string" ? payload.aud : "authenticated",
-      created_at: "",
-    } as User;
-  } catch {
-    return null;
-  }
-}
-
 async function resolveUserFromToken(token: string): Promise<User | null> {
   const now = Date.now();
   const cached = verifiedTokenCache.get(token);
@@ -65,31 +37,56 @@ async function resolveUserFromToken(token: string): Promise<User | null> {
     return cached.user;
   }
 
-  try {
-    const serverSupabase = getServerSupabaseClient();
-    const { data, error } = await serverSupabase.auth.getUser(token);
-    if (!error && data?.user) {
-      verifiedTokenCache.set(token, {
-        user: data.user,
-        expiresAt: now + TOKEN_CACHE_TTL_MS,
+  const { url, anonKey } = getSupabasePublicConfig();
+
+  if (url && anonKey) {
+    try {
+      const verifier = createClient(url, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: { fetch: resilientFetch },
       });
-      return data.user;
+      const { data, error } = await verifier.auth.getUser(token);
+      if (!error && data?.user) {
+        verifiedTokenCache.set(token, {
+          user: data.user,
+          expiresAt: now + TOKEN_CACHE_TTL_MS,
+        });
+        return data.user;
+      }
+
+      const errMsg = (error?.message || "").toLowerCase();
+      const isApiKeyConfigIssue =
+        errMsg.includes("invalid api key") || errMsg.includes("apikey");
+      if (
+        !isApiKeyConfigIssue &&
+        error &&
+        error.status &&
+        error.status >= 400 &&
+        error.status < 500
+      ) {
+        return null;
+      }
+    } catch {
+      // Fall through to service-role client verification if available
     }
-    if (error && error.status && error.status >= 400 && error.status < 500) {
-      return null;
-    }
-  } catch {
-    // Transient network error — fall back to JWT payload inspection below
   }
 
-  const fallbackUser = decodeJwtUserFallback(token);
-  if (fallbackUser) {
-    verifiedTokenCache.set(token, {
-      user: fallbackUser,
-      expiresAt: now + 60 * 1000,
-    });
+  if (hasServiceRoleSupabaseConfig()) {
+    try {
+      const { data, error } = await getServerSupabaseClient().auth.getUser(token);
+      if (!error && data?.user) {
+        verifiedTokenCache.set(token, {
+          user: data.user,
+          expiresAt: now + TOKEN_CACHE_TTL_MS,
+        });
+        return data.user;
+      }
+    } catch {
+      // Verification failed
+    }
   }
-  return fallbackUser;
+
+  return null;
 }
 
 export async function requireAdmin() {
@@ -138,10 +135,12 @@ export async function requireAdmin() {
 
   const appMetadata = (user.app_metadata || {}) as Record<string, unknown>;
   const email = user.email;
-  const allowedEmails = ADMIN_EMAILS_DEFAULT.split(",")
+  const allowedEmails = getAdminEmailsDefault()
+    .split(",")
     .map((value) => value.trim().toLowerCase())
     .filter(Boolean);
-  const allowedUserIds = ADMIN_USER_IDS_DEFAULT.split(",")
+  const allowedUserIds = getAdminUserIdsDefault()
+    .split(",")
     .map((value) => value.trim())
     .filter(Boolean);
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/config";
+import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import { getServerSupabaseClient } from "@/lib/server/supabase";
 
 export async function POST(request: NextRequest) {
@@ -16,7 +16,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    const { url, anonKey } = getSupabasePublicConfig();
+    if (!url || !anonKey) {
+      return NextResponse.json(
+        { error: "إعدادات اتصال Supabase غير مكتملة." },
+        { status: 500 },
+      );
+    }
+
+    const authClient = createClient(url, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
