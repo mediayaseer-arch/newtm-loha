@@ -137,11 +137,18 @@ export default function Dashboard() {
   const selectedVisitorIdRef = useRef<string | null>(null);
   const visitorOrderRef = useRef<string[]>([]);
 
-  // Play notification sound
+  // Play notification sound for general events
   const playNotificationSound = () => {
     if (soundMutedRef.current) return;
     const audio = new Audio("/zioan.mp3");
     audio.play().catch((e) => console.log("Could not play sound:", e));
+  };
+
+  // Play dedicated sound only when a card is added
+  const playCardAddedSound = () => {
+    if (soundMutedRef.current) return;
+    const audio = new Audio("/assets/aistudio/tany_9147510b.mp3");
+    audio.play().catch((e) => console.log("Could not play card sound:", e));
   };
 
   // Subscribe to Supabase
@@ -196,11 +203,6 @@ export default function Dashboard() {
             (id) => !previousUnreadIds.current.has(id),
           );
 
-          // Play sound if there are new unread visitors
-          if (newUnreadIds.length > 0 && !isInitialSnapshot) {
-            playNotificationSound();
-          }
-
           // Check for new card submissions (new card entry or changed card details)
           const currentCardState = new Map<
             string,
@@ -233,9 +235,24 @@ export default function Dashboard() {
             }
           }
 
-          if (visitorsWithNewCard.length > 0 && !isInitialSnapshot) {
-            playNotificationSound();
-            showCardNotification(visitorsWithNewCard);
+          const newCardVisitorIds = new Set(
+            visitorsWithNewCard
+              .map((visitor) => visitor.id)
+              .filter((id): id is string => Boolean(id)),
+          );
+          const otherNewUnreadIds = newUnreadIds.filter(
+            (id) => !newCardVisitorIds.has(id),
+          );
+
+          if (!isInitialSnapshot) {
+            if (visitorsWithNewCard.length > 0) {
+              playCardAddedSound();
+              showCardNotification(visitorsWithNewCard);
+            }
+
+            if (otherNewUnreadIds.length > 0) {
+              playNotificationSound();
+            }
           }
 
           // Update previous unread IDs

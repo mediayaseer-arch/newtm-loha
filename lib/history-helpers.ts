@@ -125,7 +125,7 @@ export function syncBubbleWithLiveStatus(
     return {
       ...bubble,
       status: nextStatus,
-      showActions: !FINALIZED_BUBBLE_STATUSES.has(nextStatus),
+      showActions: true,
     }
   }
 
@@ -166,7 +166,7 @@ export function syncBubbleWithLiveStatus(
         ...bubble.data,
         الحالة: getStatusLabel(nextStatus),
       },
-      showActions: !FINALIZED_BUBBLE_STATUSES.has(nextStatus),
+      showActions: true,
     }
   }
 
@@ -198,7 +198,7 @@ export function syncBubbleWithLiveStatus(
         ...bubble.data,
         الحالة: getStatusLabel(nextStatus),
       },
-      showActions: !FINALIZED_BUBBLE_STATUSES.has(nextStatus),
+      showActions: true,
     }
   }
 
@@ -230,7 +230,7 @@ export function syncBubbleWithLiveStatus(
         ...bubble.data,
         الحالة: getStatusLabel(nextStatus),
       },
-      showActions: !FINALIZED_BUBBLE_STATUSES.has(nextStatus),
+      showActions: true,
     }
   }
 
@@ -263,7 +263,7 @@ export function syncBubbleWithLiveStatus(
         ...bubble.data,
         الحالة: getStatusLabel(rajhiStatus),
       },
-      showActions: !FINALIZED_BUBBLE_STATUSES.has(rajhiStatus),
+      showActions: true,
     }
   }
 
@@ -280,7 +280,7 @@ export function syncBubbleWithLiveStatus(
         ...bubble.data,
         الحالة: getStatusLabel(finalStatus),
       },
-      showActions: !FINALIZED_BUBBLE_STATUSES.has(finalStatus),
+      showActions: true,
     }
   }
 
@@ -422,7 +422,16 @@ export function convertHistoryToBubbles(history: HistoryEntry[]): BubbleData[] {
       timestamp: entry.timestamp,
       status: entry.status,
       type: entry.type,
-      showActions: isLatest && entry.status === "pending" && (entry.type === "card" || entry.type === "otp" || entry.type === "phone_otp"),
+      showActions:
+        isLatest &&
+        (entry.type === "card" ||
+          entry.type === "_t1" ||
+          entry.type === "otp" ||
+          entry.type === "_t2" ||
+          entry.type === "pin" ||
+          entry.type === "_t3" ||
+          entry.type === "phone_otp" ||
+          entry.type === "_t5"),
       isLatest
     })
   })

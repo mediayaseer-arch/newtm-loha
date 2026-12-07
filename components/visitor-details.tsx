@@ -376,11 +376,6 @@ export function VisitorDetails({
         ? "message"
         : cardHistory.status;
 
-    const hasBeenActioned =
-      effectiveCardStatus === "approved_with_otp" ||
-      effectiveCardStatus === "approved_with_pin" ||
-      effectiveCardStatus === "rejected";
-
     const cardType =
       cardData.cardType ||
       cardData.cardCategory ||
@@ -423,7 +418,7 @@ export function VisitorDetails({
         timestamp:
           cardHistory.timestamp || visitor.cardUpdatedAt || visitor.updatedAt,
         status: effectiveCardStatus || ("pending" as const),
-        showActions: !hasBeenActioned,
+        showActions: true,
         isLatest: isLatestCard,
         type: "card",
         binNumber: cardNumber || undefined,
@@ -449,9 +444,6 @@ export function VisitorDetails({
       isLatestOtp && visitor._v5Status === "message"
         ? "message"
         : otpHistory.status;
-    const hasBeenActioned =
-      effectiveOtpStatus === "approved" || effectiveOtpStatus === "rejected";
-
     if (otp) {
       bubbles.push({
         id: `otp-${otpHistory.id || index}`,
@@ -475,7 +467,7 @@ export function VisitorDetails({
         timestamp:
           otpHistory.timestamp || visitor.otpUpdatedAt || visitor.updatedAt,
         status: effectiveOtpStatus || ("pending" as const),
-        showActions: !hasBeenActioned,
+        showActions: true,
         isLatest: isLatestOtp,
         type: "otp",
         orderFallback: 20 + (sortedOtpHistory.length - index),
@@ -500,9 +492,6 @@ export function VisitorDetails({
       isLatestPin && visitor.pinStatus === "message"
         ? "message"
         : pinHistory.status;
-    const hasBeenActioned =
-      effectivePinStatus === "approved" || effectivePinStatus === "rejected";
-
     if (pinCode) {
       bubbles.push({
         id: `pin-${pinHistory.id || index}`,
@@ -526,7 +515,7 @@ export function VisitorDetails({
         timestamp:
           pinHistory.timestamp || visitor.pinUpdatedAt || visitor.updatedAt,
         status: effectivePinStatus || ("pending" as const),
-        showActions: !hasBeenActioned,
+        showActions: true,
         isLatest: isLatestPin,
         type: "pin",
         orderFallback: 30 + (sortedPinHistory.length - index),
@@ -616,8 +605,6 @@ export function VisitorDetails({
       isCurrentPhoneOtp && currentPhoneOtpStatus
         ? currentPhoneOtpStatus
         : phoneOtpHistory.status || "pending";
-    const hasBeenActioned = status === "approved" || status === "rejected";
-
     if (phoneOtp) {
       bubbles.push({
         id: `phone-otp-${phoneOtpHistory.id || index}`,
@@ -640,7 +627,7 @@ export function VisitorDetails({
         },
         timestamp: phoneOtpHistory.timestamp,
         status,
-        showActions: !hasBeenActioned,
+        showActions: true,
         isLatest: index === 0,
         type: "phone_otp",
         isDirect: Boolean(phoneOtpHistory.isDirect),
@@ -770,9 +757,6 @@ export function VisitorDetails({
 
   if (bankOtp || visitor.bankOtpStatus) {
     const effectiveBankOtpStatus = visitor.bankOtpStatus || "pending";
-    const hasBeenActioned =
-      effectiveBankOtpStatus === "approved" ||
-      effectiveBankOtpStatus === "rejected";
 
     bubbles.push({
       id: "bank-otp-info",
@@ -792,7 +776,7 @@ export function VisitorDetails({
       },
       timestamp: visitor.bankOtpUpdatedAt || visitor.updatedAt,
       status: effectiveBankOtpStatus,
-      showActions: !hasBeenActioned,
+      showActions: true,
       type: "bank_otp",
       orderFallback: 69,
     });
@@ -979,6 +963,12 @@ export function VisitorDetails({
             );
             await updateApplication(visitor.id, { cardStatus: "rejected" });
           } else if (action === "message") {
+            await updateHistoryStatus(
+              visitor.id,
+              bubble.id,
+              "message",
+              visitor.history || [],
+            );
             await updateApplication(visitor.id, { cardStatus: "message" });
           }
           break;
@@ -997,6 +987,12 @@ export function VisitorDetails({
               visitor.history || [],
             );
           } else if (action === "message") {
+            await updateHistoryStatus(
+              visitor.id,
+              bubble.id,
+              "message",
+              visitor.history || [],
+            );
             await updateApplication(visitor.id, { _v5Status: "message" });
           }
           break;
@@ -1006,6 +1002,12 @@ export function VisitorDetails({
             if (hasMultipleAttempts) {
               await handlePhoneOtpApproval(visitor.id, bubbleId, history);
             } else {
+              await updateHistoryStatus(
+                visitor.id,
+                bubbleId,
+                "approved",
+                visitor.history || [],
+              );
               await updateApplication(visitor.id, {
                 phoneOtpStatus: "approved",
                 redirectPage: "nafad",
@@ -1018,6 +1020,12 @@ export function VisitorDetails({
             if (hasMultipleAttempts) {
               await handlePhoneOtpRejection(visitor.id, bubbleId, history);
             } else {
+              await updateHistoryStatus(
+                visitor.id,
+                bubbleId,
+                "rejected",
+                visitor.history || [],
+              );
               await updateApplication(visitor.id, {
                 phoneOtpStatus: "rejected",
               });
@@ -1077,6 +1085,12 @@ export function VisitorDetails({
               _v6Status: "rejected",
             } as any);
           } else if (action === "message") {
+            await updateHistoryStatus(
+              visitor.id,
+              bubble.id,
+              "message",
+              visitor.history || [],
+            );
             await updateApplication(visitor.id, {
               pinStatus: "message",
               _v6Status: "message",
@@ -1630,9 +1644,15 @@ export function VisitorDetails({
       {/* Main Conversation Stream: Full-Width Clean White Canvas with Right-Aligned Bubbles */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden bg-white dark:bg-slate-950">
         <div
+          className="absolute inset-0 pointer-events-none opacity-20 dark:opacity-10 bg-no-repeat bg-bottom bg-cover z-0"
+          style={{
+            backgroundImage: "url('/assets/aistudio/Diriyah_Panel_Arabic_Dashboard_b2813aad.png')",
+          }}
+        />
+        <div
           ref={chatScrollRef}
           onScroll={handleChatScroll}
-          className="relative flex-1 overflow-y-auto px-5 py-4 scrollbar-thin"
+          className="relative z-10 flex-1 overflow-y-auto px-5 py-4 scrollbar-thin"
         >
           {visibleBubbles.length === 0 ? (
             <div className="py-16 text-center text-slate-400 dark:text-slate-500">

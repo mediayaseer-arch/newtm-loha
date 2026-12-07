@@ -45,74 +45,80 @@ const TYPE_COLORS: Record<string, string> = {
 };
 
 const BANK_NAME_AR: Array<[RegExp, string]> = [
+  // ===== Non-Saudi "Ahli" / "First" banks first (prevent false Saudi matches) =====
+  [/AL[\s-]?AHLI BANK OF KUWAIT|\bABK\b/i, "البنك الأهلي الكويتي"],
+  [/JORDAN[\s-]*(?:AL[\s-]*)?AHLI BANK/i, "البنك الأهلي الأردني"],
+  [/AHLI UNITED BANK|\bAUB\b/i, "البنك الأهلي المتحد"],
+  [/NATIONAL BANK OF EGYPT|\bNBE\b/i, "البنك الأهلي المصري"],
+  [/AHLI[\s-]?BANK.*(?:QATAR|Q\.?S\.?C|OMAN|S\.?A\.?O\.?G)|\bAHLIBANK\b/i, "البنك الأهلي"],
+  [/FIRST ABU DHABI BANK|\bFAB\b/i, "بنك أبوظبي الأول"],
+
   // ===== Saudi Arabia =====
-  [/SAUDI NATIONAL BANK|SNB|AL AHLI/i, "البنك الأهلي السعودي"],
-  [/AL[\s-]?RAJHI/i, "بنك الراجحي"],
+  [
+    /SAUDI NATIONAL BANK|\bSNB\b|NATIONAL COMMERCIAL BANK|\bNCB\b|SAMBA FINANCIAL|\bSAMBA\b|AL[\s-]?AHLI(?:\s+BANK)?(?:\s+SAUDI)?$/i,
+    "البنك الأهلي السعودي",
+  ],
+  [/AL[\s-]?RAJHI/i, "مصرف الراجحي"],
   [/RIYAD BANK/i, "بنك الرياض"],
-  [/BANQUE SAUDI FRANSI|SAUDI FRANSI/i, "البنك السعودي الفرنسي"],
-  [/ARAB NATIONAL BANK|ANB/i, "البنك العربي الوطني"],
-  [/SAMBA FINANCIAL|SAMBA/i, "بنك ساوب (سامبا)"],
-  [/BANK ALBILAD|AL BILAD/i, "بنك البلاد"],
-  [/BANK ALJAZIRA|AL JAZIRA/i, "بنك الجزيرة"],
-  [/ALINMA/i, "بنك الإنماء"],
-  [/SAUDI BRITISH BANK|SABB/i, "البنك السعودي البريطاني"],
-  [/GULF INTERNATIONAL BANK|GIB/i, "البنك الدولي للخليج"],
-  [/SAUDI INVESTMENT BANK|SAIB/i, "البنك السعودي للاستثمار"],
-  [/NATIONAL COMMERCIAL BANK|NCB/i, "البنك الأهلي التجاري"],
-  [/SAUDI HOLLANDI|ALAWWAL/i, "البنك السعودي الهولندي"],
-  [/DERAYAH/i, "شركة ديراية المالية"],
+  [/BANQUE SAUDI FRANSI|SAUDI FRANSI|\bBSF\b/i, "البنك السعودي الفرنسي"],
+  [/ARAB NATIONAL BANK|\bANB\b/i, "البنك العربي الوطني"],
+  [/BANK AL[\s-]?BILAD|AL[\s-]?BILAD/i, "بنك البلاد"],
+  [/BANK AL[\s-]?JAZIRA|AL[\s-]?JAZIRA/i, "بنك الجزيرة"],
+  [/ALINMA|\bINMA\b/i, "مصرف الإنماء"],
+  [
+    /SAUDI AWWAL BANK|SAUDI BRITISH BANK|\bSABB?\b|SAUDI HOLLANDI|ALAWWAL/i,
+    "البنك السعودي الأول",
+  ],
+  [/GULF INTERNATIONAL BANK|\bGIB\b/i, "البنك الدولي للخليج"],
+  [/SAUDI INVESTMENT BANK|\bSAIB\b/i, "البنك السعودي للاستثمار"],
+  [/DERAYAH/i, "شركة دراية المالية"],
   [/STC BANK|STC PAY/i, "بنك STC"],
 
   // ===== UAE =====
-  [/EMIRATES NBD/i, "بنك الإمارات دبي الوطني"],
-  [/FIRST ABU DHABI BANK|FAB/i, "بنك أبوظبي الأول"],
-  [/ABU DHABI COMMERCIAL BANK|ADCB/i, "بنك أبوظبي التجاري"],
-  [/ABU DHABI ISLAMIC BANK|ADIB/i, "مصرف أبوظبي الإسلامي"],
+  [/EMIRATES NBD|\bENBD\b/i, "بنك الإمارات دبي الوطني"],
+  [/ABU DHABI COMMERCIAL BANK|\bADCB\b/i, "بنك أبوظبي التجاري"],
+  [/ABU DHABI ISLAMIC BANK|\bADIB\b/i, "مصرف أبوظبي الإسلامي"],
   [/MASHREQ/i, "بنك المشرق"],
-  [/DUBAI ISLAMIC BANK|DIB/i, "بنك دبي الإسلامي"],
-  [/NATIONAL BANK OF ABU DHABI|NBAD/i, "البنك الوطني لأبوظبي"],
-  [/UNION NATIONAL BANK|UNB/i, "بنك الاتحاد الوطني"],
-  [/COMMERCIAL BANK OF DUBAI|CBD/i, "البنك التجاري لدبي"],
+  [/DUBAI ISLAMIC BANK|\bDIB\b/i, "بنك دبي الإسلامي"],
+  [/NATIONAL BANK OF ABU DHABI|\bNBAD\b/i, "البنك الوطني لأبوظبي"],
+  [/UNION NATIONAL BANK|\bUNB\b/i, "بنك الاتحاد الوطني"],
+  [/COMMERCIAL BANK OF DUBAI|\bCBD\b/i, "البنك التجاري لدبي"],
   [/EMIRATES ISLAMIC/i, "الإمارات الإسلامي"],
-  [/RAK BANK|NATIONAL BANK OF RAS AL KHAIMAH/i, "بنك رأس الخيمة الوطني"],
+  [/RAK[\s-]?BANK|NATIONAL BANK OF RAS AL KHAIMAH/i, "بنك رأس الخيمة الوطني"],
 
   // ===== Kuwait =====
-  [/NATIONAL BANK OF KUWAIT|NBK/i, "بنك الكويت الوطني"],
-  [/KUWAIT FINANCE HOUSE|KFH/i, "بيت التمويل الكويتي"],
+  [/NATIONAL BANK OF KUWAIT|\bNBK\b/i, "بنك الكويت الوطني"],
+  [/KUWAIT FINANCE HOUSE|\bKFH\b/i, "بيت التمويل الكويتي"],
   [/BURGAN BANK/i, "بنك برقان"],
   [/GULF BANK/i, "البنك الخليجي"],
-  [/AL AHLI BANK OF KUWAIT/i, "البنك الأهلي الكويتي"],
 
   // ===== Qatar =====
-  [/QATAR NATIONAL BANK|QNB/i, "بنك قطر الوطني"],
+  [/QATAR NATIONAL BANK|\bQNB\b/i, "بنك قطر الوطني"],
   [/COMMERCIAL BANK OF QATAR/i, "البنك التجاري القطري"],
   [/DOHA BANK/i, "بنك الدوحة"],
-  [/QATAR ISLAMIC BANK|QIB/i, "بنك قطر الإسلامي"],
+  [/QATAR ISLAMIC BANK|\bQIB\b/i, "مصرف قطر الإسلامي"],
   [/MASRAF AL RAYAN/i, "مصرف الريان"],
 
   // ===== Bahrain =====
-  [/BANK OF BAHRAIN AND KUWAIT|BBK/i, "بنك البحرين والكويت"],
-  [/AHLI UNITED BANK/i, "البنك الأهلي المتحد"],
-  [/NATIONAL BANK OF BAHRAIN|NBB/i, "البنك الوطني البحريني"],
+  [/BANK OF BAHRAIN AND KUWAIT|\bBBK\b/i, "بنك البحرين والكويت"],
+  [/NATIONAL BANK OF BAHRAIN|\bNBB\b/i, "البنك الوطني البحريني"],
   [/BAHRAIN ISLAMIC BANK/i, "مصرف البحرين الإسلامي"],
 
   // ===== Oman =====
   [/BANK MUSCAT/i, "بنك مسقط"],
-  [/NATIONAL BANK OF OMAN|NBO/i, "البنك الوطني العُماني"],
+  [/NATIONAL BANK OF OMAN|\bNBO\b/i, "البنك الوطني العُماني"],
   [/BANK DHOFAR/i, "بنك ظفار"],
   [/OMAN ARAB BANK/i, "البنك العربي العُماني"],
 
   // ===== Egypt =====
-  [/NATIONAL BANK OF EGYPT|NBE/i, "البنك الأهلي المصري"],
   [/BANQUE MISR/i, "بنك مصر"],
-  [/COMMERCIAL INTERNATIONAL BANK|CIB EGYPT/i, "البنك التجاري الدولي (مصر)"],
+  [/COMMERCIAL INTERNATIONAL BANK|\bCIB\b.*EGYPT/i, "البنك التجاري الدولي (مصر)"],
   [/BANK OF ALEXANDRIA/i, "بنك الإسكندرية"],
-  [/ARAB AFRICAN INTERNATIONAL BANK|AAIB/i, "البنك العربي الأفريقي الدولي"],
+  [/ARAB AFRICAN INTERNATIONAL BANK|\bAAIB\b/i, "البنك العربي الأفريقي الدولي"],
 
   // ===== Jordan / Lebanon =====
-  [/ARAB BANK/i, "البنك العربي"],
+  [/\bARAB BANK\b/i, "البنك العربي"],
   [/BANK OF JORDAN/i, "بنك الأردن"],
-  [/JORDAN AHLI BANK/i, "البنك الأهلي الأردني"],
   [/BANK AUDI/i, "بنك عودة"],
   [/BLOM BANK/i, "بنك بلوم"],
   [/BYBLOS BANK/i, "بنك بيبلوس"],
@@ -124,16 +130,16 @@ const BANK_NAME_AR: Array<[RegExp, string]> = [
   [/WELLS FARGO/i, "ويلز فارغو"],
   [/GOLDMAN SACHS/i, "غولدمان ساكس"],
   [/MORGAN STANLEY/i, "مورغان ستانلي"],
-  [/AMERICAN EXPRESS|AMEX/i, "أمريكان إكسبريس"],
+  [/AMERICAN EXPRESS|\bAMEX\b/i, "أمريكان إكسبريس"],
   [/CAPITAL ONE/i, "كابيتال ون"],
-  [/US BANK|U\.S\. BANK/i, "يو إس بنك"],
+  [/\bUS BANK\b|U\.S\. BANK/i, "يو إس بنك"],
   [/BANK OF NEW YORK|BNY MELLON/i, "بنك نيويورك ميلون"],
   [/PNC BANK/i, "بنك PNC"],
   [/TRUIST/i, "بنك تروست"],
   [/DISCOVER/i, "ديسكفر"],
 
   // ===== International — Europe =====
-  [/HSBC/i, "إتش إس بي سي"],
+  [/\bHSBC\b/i, "إتش إس بي سي"],
   [/BARCLAYS/i, "باركليز"],
   [/LLOYDS/i, "لويدز بنك"],
   [/NATWEST|NATIONAL WESTMINSTER/i, "ناتويست بنك"],
@@ -144,48 +150,128 @@ const BANK_NAME_AR: Array<[RegExp, string]> = [
   [/CREDIT AGRICOLE/i, "كريدي أغريكول"],
   [/DEUTSCHE BANK/i, "دويتشه بنك"],
   [/COMMERZBANK/i, "كومرتس بنك"],
-  [/ING BANK|ING GROUP/i, "بنك إيه إن جي"],
+  [/\bING BANK\b|\bING GROUP\b/i, "بنك إيه إن جي"],
   [/ABN AMRO/i, "بنك ABN أمرو"],
   [/UNICREDIT/i, "يوني كريدت"],
   [/INTESA SANPAOLO/i, "إنتيسا سان باولو"],
-  [/UBS/i, "بنك UBS"],
+  [/\bUBS\b/i, "بنك UBS"],
   [/CREDIT SUISSE/i, "كريدي سويس"],
   [/RAIFFEISEN/i, "بنك رايفايزن"],
   [/NORDEA/i, "بنك نورديا"],
-  [/DNB BANK/i, "بنك دي إن بي"],
-  [/SEB BANK/i, "بنك SEB"],
+  [/\bDNB BANK\b/i, "بنك دي إن بي"],
+  [/\bSEB BANK\b/i, "بنك SEB"],
   [/SWEDBANK/i, "سويدبنك"],
 
   // ===== International — Asia & Other =====
   [
-    /INDUSTRIAL AND COMMERCIAL BANK OF CHINA|ICBC/i,
+    /INDUSTRIAL AND COMMERCIAL BANK OF CHINA|\bICBC\b/i,
     "البنك الصناعي والتجاري الصيني",
   ],
-  [/CHINA CONSTRUCTION BANK|CCB/i, "بنك تشاينا كونستراكشن"],
+  [/CHINA CONSTRUCTION BANK|\bCCB\b/i, "بنك تشاينا كونستراكشن"],
   [/BANK OF CHINA/i, "بنك الصين"],
   [/AGRICULTURAL BANK OF CHINA/i, "بنك الزراعة الصيني"],
   [/BANK OF COMMUNICATIONS/i, "بنك المواصلات الصيني"],
-  [/STATE BANK OF INDIA|SBI/i, "بنك ولاية الهند"],
+  [/STATE BANK OF INDIA|\bSBI\b/i, "بنك ولاية الهند"],
   [/HDFC BANK/i, "بنك HDFC"],
   [/ICICI BANK/i, "بنك ICICI"],
   [/AXIS BANK/i, "بنك آكسيس"],
-  [/MITSUBISHI UFJ|MUFG/i, "بنك ميتسوبيشي UFJ"],
+  [/MITSUBISHI UFJ|\bMUFG\b/i, "بنك ميتسوبيشي UFJ"],
   [/SUMITOMO MITSUI/i, "بنك سوميتومو ميتسوي"],
   [/MIZUHO/i, "بنك ميزوهو"],
-  [/DBS BANK/i, "بنك DBS"],
-  [/OCBC/i, "بنك OCBC"],
-  [/UOB/i, "بنك UOB"],
+  [/\bDBS BANK\b/i, "بنك DBS"],
+  [/\bOCBC\b/i, "بنك OCBC"],
+  [/\bUOB\b/i, "بنك UOB"],
   [/MAYBANK/i, "بنك مايبنك"],
   [/BANGKOK BANK/i, "بنك بانكوك"],
   [/KASIKORN BANK/i, "بنك كاسيكورن"],
 ];
 
-function translateBankName(englishName: string): string {
+export function translateBankName(englishName: string): string {
   if (!englishName) return englishName;
   for (const [pattern, arabic] of BANK_NAME_AR) {
     if (pattern.test(englishName)) return arabic;
   }
   return englishName;
+}
+
+export function resolveBankLogoUrl(
+  bankName: string,
+  countryCodeOrName?: string,
+): string | null {
+  const raw = (bankName || "").trim();
+  if (!raw || raw === "غير محدد") return null;
+
+  const n = raw.toLowerCase();
+  const countryUpper = (countryCodeOrName || "").trim().toUpperCase();
+  const isKnownForeignCountry =
+    Boolean(countryUpper) &&
+    countryUpper !== "SA" &&
+    countryUpper !== "SAU" &&
+    !countryUpper.includes("SAUDI") &&
+    !countryUpper.includes("سعودي") &&
+    countryUpper !== "غير محدد";
+
+  // 1. Al Rajhi Bank (مصرف الراجحي)
+  if (/rajhi|راجح/.test(n)) {
+    return "/assets/aistudio/Al_Rajhi_Bank_Logo.svg_87b7cb7b.webp";
+  }
+
+  // 2. Alinma Bank (مصرف الإنماء)
+  if (/alinma|\binma\b|إنماء|انماء/.test(n)) {
+    return "/assets/aistudio/Alinma_Bank_logo.svg_e9c94ebe.webp";
+  }
+
+  // 3. Riyad Bank (بنك الرياض)
+  if (/riyad|الرياض/.test(n)) {
+    return "/assets/aistudio/Riyad_Bank_logo.svg_b4f6e39c.webp";
+  }
+
+  // 4. Bank AlJazira (بنك الجزيرة)
+  if (/jazira|jazeera|جزير/.test(n)) {
+    return "/assets/aistudio/Aljazira_Bank_Logo_f72bceab.svg";
+  }
+
+  // 5. Bank Albilad (بنك البلاد)
+  if (/al[\s-]?bilad|بنك البلاد|البلاد/.test(n)) {
+    return "/assets/aistudio/bld_f623d647.png";
+  }
+
+  // 6. Banque Saudi Fransi (البنك السعودي الفرنسي)
+  if (/saudi fransi|\bbsf\b|السعودي الفرنسي|بنك الفرنسي/.test(n)) {
+    return "/assets/aistudio/bsf_285d7399.png";
+  }
+
+  // 7. Saudi Awwal Bank - SAB / SABB (البنك السعودي الأول)
+  // Exclude UAE First Abu Dhabi Bank (أبوظبي الأول / FAB)
+  if (
+    !/abu[\s-]?dhabi|أبوظبي|ابوظبي|\bfab\b/.test(n) &&
+    (/saudi awwal|saudi british|\bsabb?\b|alawwal|saudi hollandi|السعودي الأول|السعودي الاول|السعودي البريطاني|السعودي الهولندي|البنك الأول|البنك الاول|\bساب\b/.test(
+      n,
+    ) ||
+      (!isKnownForeignCountry && /(?:^|\s)(?:الأول|الاول)(?:$|\s)/.test(n)))
+  ) {
+    return "/assets/aistudio/images_a51f7db3.png";
+  }
+
+  // 8. Saudi National Bank - SNB Alahli (البنك الأهلي السعودي)
+  // Never match generic "national" (e.g. Arab National Bank, QNB, NBK) or non-Saudi Ahli banks
+  const isNonSaudiAhli =
+    /kuwait|jordan|united|egypt|qatar|oman|bahrain|\bahlibank\b|كويت|أردن|اردن|متحد|مصر|قطر|عمان|بحرين/.test(
+      n,
+    );
+
+  if (
+    !isNonSaudiAhli &&
+    (/saudi national bank|\bsnb\b|national commercial bank|\bncb\b|samba|الأهلي السعودي|الاهلي السعودي|الأهلي التجاري|الاهلي التجاري|سامبا/.test(
+      n,
+    ) ||
+      (!isKnownForeignCountry &&
+        /al[\s-]?ahli|alahli|الأهلي|الاهلي/.test(n)))
+  ) {
+    return "/assets/aistudio/1720402059959_aff11845.png";
+  }
+
+  return null;
 }
 
 const COUNTRY_AR: Record<string, string> = {

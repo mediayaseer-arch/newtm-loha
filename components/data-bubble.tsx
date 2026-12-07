@@ -3,7 +3,7 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
-import { useBinData } from "./bin-info";
+import { resolveBankLogoUrl, translateBankName, useBinData } from "./bin-info";
 
 interface DataBubbleProps {
   title: string;
@@ -32,22 +32,6 @@ const copyFieldLabels: Record<CopyableCardField, string> = {
   cardNumber: "رقم البطاقة",
   expiryDate: "تاريخ الانتهاء",
   cvv: "CVV",
-};
-
-const getBankLogoUrl = (bankName: string): string | null => {
-  const n = (bankName || "").toLowerCase();
-  if (
-    n.includes("أهلي") ||
-    n.includes("ahli") ||
-    n.includes("snb") ||
-    n.includes("national")
-  )
-    return "/logo-snb.png";
-  if (n.includes("راجح") || n.includes("rajhi")) return "/logo-rajhi.png";
-  if (n.includes("رياض") || n.includes("riyad")) return "/logo-riyad.jpg";
-  if (n.includes("إنماء") || n.includes("انماء") || n.includes("alinma"))
-    return "/logo-alinma.png";
-  return null;
 };
 
 const getNetworkLogoUrl = (brand: string): string | null => {
@@ -247,18 +231,44 @@ export function DataBubble({
       .toString()
       .trim()
       .toUpperCase();
+    const storedBankName =
+      data["البنك"] && data["البنك"] !== "غير محدد"
+        ? String(data["البنك"]).trim()
+        : "";
+    const resolvedCountry =
+      bin.data?.country?.alpha2 ||
+      bin.data?.country?.name ||
+      (data["بلد البنك"] && data["بلد البنك"] !== "غير محدد"
+        ? String(data["بلد البنك"])
+        : "");
     const bankName =
       bin.bankNameAr ||
-      (data["البنك"] && data["البنك"] !== "غير محدد" ? data["البنك"] : "");
+      (storedBankName ? translateBankName(storedBankName) : "");
 
-    const typeLower = cardType.toLowerCase();
-    let brand = "MADA";
-    if (typeLower.includes("visa")) brand = "VISA";
-    else if (typeLower.includes("master")) brand = "MASTERCARD";
-    else if (typeLower.includes("mada")) brand = "MADA";
+    const schemeCombined = `${bin.data?.scheme || ""} ${bin.data?.brand || ""} ${cardType}`.toLowerCase();
+    let brand = "";
+    if (schemeCombined.includes("mada") || schemeCombined.includes("مدى")) {
+      brand = "MADA";
+    } else if (schemeCombined.includes("visa") || rawNum.startsWith("4")) {
+      brand = "VISA";
+    } else if (
+      schemeCombined.includes("master") ||
+      /^(5[1-5]|2[2-7])/.test(rawNum)
+    ) {
+      brand = "MASTERCARD";
+    } else if (!resolvedCountry || resolvedCountry.toUpperCase() === "SA") {
+      brand = "MADA";
+    }
 
+    const isDarkCard =
+      cardLevel.includes("INFINITE") || cardLevel.includes("SIGNATURE");
     const networkLogoUrl = getNetworkLogoUrl(brand);
-    const bankLogoUrl = getBankLogoUrl(bankName || data["البنك"] || "");
+    const bankLogoUrl = bin.data?.bank?.name
+      ? resolveBankLogoUrl(
+          `${bin.data.bank.name} ${bin.bankNameAr || ""}`,
+          resolvedCountry,
+        )
+      : resolveBankLogoUrl(bankName || storedBankName, resolvedCountry);
 
     return (
       <div className="w-full rounded-xl bg-[#f2f3f5] p-4 shadow-sm border border-gray-200/70 dark:bg-slate-900 dark:border-slate-800">
@@ -273,108 +283,141 @@ export function DataBubble({
           )}
         </div>
 
-        {/* Realistic Platinum/Silver Card matching Nexa Flow screenshot */}
+        {/* Enhanced Realistic Premium Card Mockup */}
         <div
-          className="relative mx-auto w-full overflow-hidden rounded-2xl border border-slate-300/80 p-5 text-slate-800 shadow-md"
+          className="relative mx-auto w-full overflow-hidden rounded-2xl border border-slate-300/60 p-5 text-slate-800 shadow-xl dark:border-slate-700/80"
           style={{
-            background:
-              "linear-gradient(135deg, #e5e8ef 0%, #f1f3f8 45%, #d8dce6 100%)",
-            minHeight: "185px",
+            background: isDarkCard
+              ? "linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #090d16 100%)"
+              : "linear-gradient(135deg, #e2e8f0 0%, #f8fafc 40%, #cbd5e1 100%)",
+            color: isDarkCard ? "#f8fafc" : "#1e293b",
+            minHeight: "195px",
           }}
           dir="ltr"
         >
-          {/* Top Row: Bank Logo/Name + Currency Badge */}
-          <div className="flex items-center justify-between">
+          {/* Subtle holographic foil overlay */}
+          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/20 to-white/0 pointer-events-none opacity-60" />
+
+          {/* Top Row: Bank Logo + Contactless & Chip */}
+          <div className="relative z-10 flex items-center justify-between">
             <div className="flex items-center gap-2">
               {bankLogoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={bankLogoUrl}
-                  alt={bankName}
-                  className="h-6 max-w-[110px] object-contain"
-                />
+                <div
+                  className={
+                    isDarkCard
+                      ? "rounded-md bg-white/95 px-2 py-1 shadow-xs"
+                      : ""
+                  }
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={bankLogoUrl}
+                    alt={bankName}
+                    className="h-6 max-w-[120px] object-contain"
+                  />
+                </div>
               ) : (
                 <div className="flex items-center gap-1.5">
-                  <div className="flex h-5 w-5 items-center justify-center rounded-md bg-slate-800 text-[10px] font-bold text-amber-400">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-500/20 text-amber-500 text-xs font-bold border border-amber-500/40">
                     ◆
                   </div>
-                  <span className="text-xs font-extrabold tracking-tight text-slate-800">
-                    {bankName || bin.data?.bank?.name || "البنك السعودي"}
+                  <span className="text-xs font-black tracking-wide uppercase">
+                    {bankName || bin.data?.bank?.name || "CARD"}
                   </span>
                 </div>
               )}
             </div>
-            <span className="rounded border border-slate-400/70 bg-white/50 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-              {bin.data?.country?.currency || "SAR"}
-            </span>
+
+            {/* Contactless & Chip Symbol */}
+            <div className="flex items-center gap-2.5">
+              {/* EMV Chip */}
+              <div className="relative h-8 w-10 rounded-md bg-gradient-to-br from-amber-200 via-amber-300 to-amber-500 p-1 shadow-inner border border-amber-600/50 flex flex-col justify-between overflow-hidden">
+                <div className="w-full h-px bg-amber-700/40" />
+                <div className="w-full h-px bg-amber-700/40" />
+                <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-px bg-amber-700/40" />
+                <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-amber-700/40" />
+              </div>
+              {/* Contactless wave icon */}
+              <svg
+                className="h-5 w-5 opacity-70"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path
+                  d="M5 12.5a10 10 0 0 1 0-5m3 3a6 6 0 0 1 0-3m3 1a2 2 0 0 1 0-1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
           </div>
 
-          {/* Middle Row: Card Number & Expiry */}
-          <div className="mt-6 flex items-baseline justify-between gap-2">
+          {/* Middle Row: Card Number */}
+          <div className="relative z-10 mt-5">
             <button
               type="button"
               onClick={() => void handleCopy("cardNumber", rawNum)}
               title="انقر لنسخ رقم البطاقة"
-              className="text-left font-mono text-[17px] sm:text-[19px] font-bold tracking-wider text-slate-800 hover:text-[#0b72ce] transition-colors"
+              className="text-left font-mono text-[18px] sm:text-[20px] font-bold tracking-[0.12em] drop-shadow-xs hover:opacity-80 transition-opacity"
             >
               {cardNumber}
               {copiedField === "cardNumber" && (
-                <span className="ml-2 text-[10px] font-sans text-emerald-600">
-                  ✓ نسخ
+                <span className="ml-2 text-xs font-sans text-emerald-500 bg-emerald-950/20 px-1.5 py-0.5 rounded">
+                  ✓ تم النسخ
                 </span>
               )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleCopy("expiryDate", rawExpiry)}
-              title="انقر لنسخ تاريخ الانتهاء"
-              className="font-mono text-sm font-bold text-slate-700 hover:text-[#0b72ce] transition-colors"
-            >
-              {copiedField === "expiryDate" ? "✓" : expiry}
             </button>
           </div>
 
           {/* Holder Name & CVV */}
-          <div className="mt-2 flex items-end justify-between">
-            <div className="truncate text-xs font-semibold text-slate-700 max-w-[200px]">
+          <div className="relative z-10 mt-3 flex items-end justify-between">
+            <div className="truncate text-xs font-bold tracking-wider uppercase opacity-90 max-w-[210px]">
               {holder}
             </div>
             <button
               type="button"
               onClick={() => void handleCopy("cvv", rawCvv)}
               title="انقر لنسخ CVV"
-              className="text-right hover:text-[#0b72ce] transition-colors"
+              className="text-right hover:opacity-80 transition-opacity"
             >
-              <div className="text-[9px] font-bold uppercase text-slate-400 leading-none">
-                CVV
+              <div className="text-[9px] font-bold uppercase opacity-60 leading-none">
+                CVV / EXPR
               </div>
-              <div className="font-mono text-xs font-bold text-slate-800">
-                {copiedField === "cvv" ? "✓" : cvv}
+              <div className="font-mono text-xs font-extrabold tracking-wider mt-0.5">
+                {copiedField === "cvv" ? "✓" : cvv} |{" "}
+                {copiedField === "expiryDate" ? "✓" : expiry}
               </div>
             </button>
           </div>
 
-          {/* Bottom Row: Flag & Network / Level */}
-          <div className="mt-4 flex items-end justify-between">
-            <div className="flex h-4 w-6 items-center justify-center rounded-sm bg-emerald-700 text-[9px] font-bold text-white shadow-xs">
-              🇸🇦
+          {/* Bottom Row: Country Flag Badge & Network/Level */}
+          <div className="relative z-10 mt-4 flex items-center justify-between border-t border-black/10 pt-2.5">
+            <div className="flex items-center gap-1.5">
+              <span className="flex h-4 w-6 items-center justify-center rounded-sm bg-emerald-600/90 text-[10px] shadow-xs">
+                {bin.data?.country?.emoji || "🇸🇦"}
+              </span>
+              <span className="text-[9px] font-extrabold tracking-widest uppercase opacity-75">
+                {bin.data?.country?.currency || "SAR"}
+              </span>
             </div>
-            <div className="flex flex-col items-end">
-              {networkLogoUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={networkLogoUrl}
-                  alt={brand}
-                  className="h-4 object-contain"
-                />
-              )}
-              <span className="mt-0.5 text-[9px] font-bold tracking-wider text-slate-500 uppercase">
+
+            <div className="flex items-center gap-2">
+              <span className="text-[9px] font-bold tracking-wider uppercase opacity-85">
                 {bin.data?.type ||
                   (cardType !== "غير محدد" ? cardType : "DEBIT")}{" "}
                 •{" "}
                 {cardLevel !== "غير محدد" ? cardLevel : "PLATINUM"}
               </span>
+              {networkLogoUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={networkLogoUrl}
+                  alt={brand}
+                  className="h-5 object-contain drop-shadow-xs"
+                />
+              )}
             </div>
           </div>
         </div>

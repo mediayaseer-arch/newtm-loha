@@ -3,6 +3,7 @@
 import type { InsuranceApplication } from "@/lib/firestore-types";
 import { _d } from "@/lib/secure-utils";
 import { getNormalizedCardEntries } from "@/lib/card-data";
+import { resolveBankLogoUrl } from "@/components/bin-info";
 
 function decryptField(value: string | undefined): string {
   if (!value) return "";
@@ -29,12 +30,7 @@ function escapeHtml(raw: string): string {
 }
 
 function getBankLogoUrlForPdf(bankName: string): string | null {
-  const n = (bankName || "").toLowerCase();
-  if (n.includes("أهلي") || n.includes("ahli") || n.includes("snb") || n.includes("national")) return "/logo-snb.png";
-  if (n.includes("راجح") || n.includes("rajhi")) return "/logo-rajhi.png";
-  if (n.includes("رياض") || n.includes("riyad")) return "/logo-riyad.jpg";
-  if (n.includes("إنماء") || n.includes("انماء") || n.includes("alinma")) return "/logo-alinma.png";
-  return null;
+  return resolveBankLogoUrl(bankName);
 }
 
 function getNetworkLogoUrlForPdf(cardType: string): string | null {
@@ -95,7 +91,7 @@ function buildCardMockupHtml(
   const networkLogoUrl = getNetworkLogoUrlForPdf(cardType);
 
   const bankDisplay = bankLogoUrl
-    ? `<img src="${bankLogoUrl}" alt="${escapeHtml(bankName)}" style="height:26px;max-width:120px;object-fit:contain;filter:brightness(0) invert(1);" crossorigin="anonymous" />`
+    ? `<span style="display:inline-flex;align-items:center;background:rgba(255,255,255,0.95);border-radius:6px;padding:3px 8px;"><img src="${bankLogoUrl}" alt="${escapeHtml(bankName)}" style="height:22px;max-width:115px;object-fit:contain;" crossorigin="anonymous" /></span>`
     : bankName
       ? `<span style="font-size:14px;font-weight:800;color:#fff;font-family:Arial,sans-serif;letter-spacing:0.04em;">${escapeHtml(bankName)}</span>`
       : "";

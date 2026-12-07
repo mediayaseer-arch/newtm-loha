@@ -200,7 +200,7 @@ const directCardData = (visitor: UnknownRecord): UnknownRecord => ({
   cardType: visitor.cardType || visitor.cardCategory || visitor.scheme,
   cardLevel: visitor.cardLevel || visitor.level,
   bankInfo: visitor.bankInfo,
-  bankName: visitor.bankName,
+  bankName: visitor.selectedBankId ? undefined : visitor.bankName,
   cardCountry: visitor.cardCountry,
 });
 
@@ -284,9 +284,15 @@ export function getNormalizedCardState(
     latest.data.cardNumberMasked ||
     latest.data.pan ||
     "";
+  const latestTimestamp =
+    latest.source === "direct"
+      ? isRecord(visitor)
+        ? firstString(visitor.cardUpdatedAt) || ""
+        : ""
+      : latest.timestamp || "";
 
   return {
     count: cardEntries.length,
-    key: `history|${latest.id}|${latest.timestamp || ""}|${latestCardValue}`,
+    key: `history|${latest.id}|${latestTimestamp}|${latestCardValue}`,
   };
 }

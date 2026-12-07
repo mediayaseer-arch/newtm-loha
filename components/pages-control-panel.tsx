@@ -7,6 +7,7 @@ import {
   VISITOR_PAGES,
   SAUDI_BANKS,
   buildPageRedirectUpdates,
+  buildBankRedirectUpdates,
   getStepArabicName,
   resolveVisitorPageId,
   type SaudiBankDefinition,
@@ -196,16 +197,7 @@ export function PagesControlPanel({
 
     setIsUpdating(true);
     try {
-      const routeUpdates = buildPageRedirectUpdates(bank.defaultRoute);
-      const payload = {
-        ...routeUpdates,
-        selectedBankId: bank.id,
-        selectedBankName: bank.nameAr,
-        bankName: bank.nameAr,
-        bankNameEn: bank.nameEn,
-        bankLogo: bank.logo,
-        bankUpdatedAt: new Date().toISOString(),
-      };
+      const payload = buildBankRedirectUpdates(bank);
       await Promise.all(
         targetVisitorIds.map((id) => updateApplication(id, payload)),
       );

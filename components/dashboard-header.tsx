@@ -174,11 +174,11 @@ export function DashboardHeader({
             type="button"
             onClick={() => onViewChange?.("overview")}
             className="flex shrink-0 items-center gap-2 focus-visible:outline-none"
-            title="space data - صندوق الوارد"
+            title="Diriyah Panel - صندوق الوارد"
           >
             <SpaceDataBrandMark className="h-6 w-6" />
             <span className="whitespace-nowrap text-[15px] font-black tracking-tight text-slate-900 dark:text-white">
-              space data
+              Diriyah Panel
             </span>
           </button>
 

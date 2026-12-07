@@ -131,14 +131,78 @@ async function lookupFallback(bin: string): Promise<BinlistResponse> {
   return normalized;
 }
 
+async function lookupRapidApi(bin: string): Promise<BinlistResponse | null> {
+  const apiKey = process.env.RAPIDAPI_BIN_KEY;
+  if (!apiKey) return null;
+
+  const host = process.env.RAPIDAPI_BIN_HOST || "bin-list1.p.rapidapi.com";
+  const raw = await requestProvider(
+    `https://${host}/?bin=${bin}`,
+    {
+      "X-RapidAPI-Key": apiKey,
+      "X-RapidAPI-Host": host,
+    },
+  );
+
+  const root = asRecord(raw.BIN) || asRecord(raw.data) || raw;
+  const sourceBank = asRecord(root.bank) || asRecord(root.issuer);
+  const sourceCountry = asRecord(root.country);
+
+  const normalized: BinlistResponse = {
+    number: root.number,
+    scheme:
+      typeof (root.scheme || root.card_brand || root.brand_name) === "string"
+        ? String(root.scheme || root.card_brand || root.brand_name).toLowerCase()
+        : undefined,
+    brand: root.brand || root.level || root.card_level || root.category,
+    type:
+      typeof (root.type || root.card_type) === "string"
+        ? String(root.type || root.card_type).toLowerCase()
+        : undefined,
+    bank:
+      sourceBank || root.bank_name || root.issuer_name
+        ? {
+            name: sourceBank?.name || root.bank_name || root.issuer_name,
+            website: sourceBank?.website || sourceBank?.url,
+            url: sourceBank?.url || sourceBank?.website,
+            phone: sourceBank?.phone,
+            city: sourceBank?.city,
+          }
+        : undefined,
+    country:
+      sourceCountry || root.country_name || root.country_code
+        ? {
+            name: sourceCountry?.name || root.country_name,
+            alpha2:
+              sourceCountry?.alpha2 ||
+              sourceCountry?.code ||
+              sourceCountry?.A2 ||
+              root.country_code,
+            currency:
+              sourceCountry?.currency ||
+              (asRecord(root.currency)?.code as string | undefined) ||
+              (typeof root.currency === "string" ? root.currency : undefined),
+            emoji: sourceCountry?.emoji,
+          }
+        : undefined,
+  };
+
+  if (!hasUsefulBinData(normalized)) return null;
+  return normalized;
+}
+
 /**
  * Promise-based Binlist lookup.
  *
- * Try Binlist first, then fall back to Binlist.io if the primary provider
- * errors, times out, or returns no usable card metadata.
+ * Try RapidAPI (if configured), then Binlist, then Binlist.io.
  */
 export async function lookupBin(bin: string): Promise<BinlistResponse> {
   const cleanBin = bin.replace(/\D/g, "").slice(0, 8);
+
+  try {
+    const rapidData = await lookupRapidApi(cleanBin);
+    if (rapidData) return rapidData;
+  } catch {}
 
   try {
     return await lookupPrimary(cleanBin);

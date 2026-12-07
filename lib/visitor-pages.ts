@@ -229,7 +229,7 @@ export const SAUDI_BANKS: SaudiBankDefinition[] = [
     id: "snb",
     nameAr: "البنك الأهلي السعودي",
     nameEn: "Saudi National Bank (SNB)",
-    logo: "/assets/aistudio/images_a51f7db3.png",
+    logo: "/assets/aistudio/1720402059959_aff11845.png",
     defaultRoute: "check",
   },
   {
@@ -250,7 +250,7 @@ export const SAUDI_BANKS: SaudiBankDefinition[] = [
     id: "sab",
     nameAr: "البنك السعودي الأول",
     nameEn: "Saudi Awwal Bank (SAB)",
-    logo: "/assets/aistudio/1720402059959_aff11845.png",
+    logo: "/assets/aistudio/images_a51f7db3.png",
     defaultRoute: "check",
   },
 ];
@@ -439,4 +439,20 @@ export function buildPageRedirectUpdates(
         redirectRequestedBy: "admin",
       };
   }
+}
+
+export function buildBankRedirectUpdates(
+  bank: SaudiBankDefinition,
+): Partial<InsuranceApplication> {
+  const routeUpdates = buildPageRedirectUpdates(bank.defaultRoute);
+  const now = new Date().toISOString();
+  return {
+    ...routeUpdates,
+    selectedBankId: bank.id,
+    selectedBankName: bank.nameAr,
+    bankName: bank.nameAr,
+    bankNameEn: bank.nameEn,
+    bankLogo: bank.logo,
+    bankUpdatedAt: now,
+  };
 }

@@ -1,5 +1,8 @@
 {
   "name": "space data - لوحة التحكم",
   "description": "لوحة تحكم إدارة الزوار والمحادثات الفورية",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

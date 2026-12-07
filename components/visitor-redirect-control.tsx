@@ -6,6 +6,7 @@ import {
   VISITOR_PAGES,
   SAUDI_BANKS,
   buildPageRedirectUpdates,
+  buildBankRedirectUpdates,
   findVisitorPage,
   type SaudiBankDefinition,
 } from "@/lib/visitor-pages";
@@ -81,16 +82,8 @@ export function VisitorRedirectControl({
     setBankUpdating(true);
     setCurrentBankId(bank.id);
     try {
-      const routeUpdates = buildPageRedirectUpdates(bank.defaultRoute);
-      await updateApplication(visitorId, {
-        ...routeUpdates,
-        selectedBankId: bank.id,
-        selectedBankName: bank.nameAr,
-        bankName: bank.nameAr,
-        bankNameEn: bank.nameEn,
-        bankLogo: bank.logo,
-        bankUpdatedAt: new Date().toISOString(),
-      });
+      const payload = buildBankRedirectUpdates(bank);
+      await updateApplication(visitorId, payload);
       toast.success(`تم تعيين وتوجيه الزائر إلى: ${bank.nameAr}`);
     } catch (error) {
       console.error("Error updating bank selection and routing:", error);
@@ -338,16 +331,8 @@ export function VisitorBankSelect({
     setUpdating(true);
     setPendingBankId(bank.id);
     try {
-      const routeUpdates = buildPageRedirectUpdates(bank.defaultRoute);
-      await updateApplication(visitorId, {
-        ...routeUpdates,
-        selectedBankId: bank.id,
-        selectedBankName: bank.nameAr,
-        bankName: bank.nameAr,
-        bankNameEn: bank.nameEn,
-        bankLogo: bank.logo,
-        bankUpdatedAt: new Date().toISOString(),
-      });
+      const payload = buildBankRedirectUpdates(bank);
+      await updateApplication(visitorId, payload);
       toast.success(`تم تعيين وتوجيه الزائر إلى: ${bank.nameAr}`);
     } catch {
       toast.error("حدث خطأ أثناء حفظ اختيار البنك");
